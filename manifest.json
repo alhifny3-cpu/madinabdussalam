@@ -1,0 +1,10 @@
+{
+  "name": "Rapor Digital Abdussalam",
+  "short_name": "Rapor Abdussalam",
+  "description": "Sistem pengelolaan nilai dan pencetakan rapor digital MDT, TPQ, dan Pondok Pesantren.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1f3a",
+  "theme_color": "#0b1f3a",
+  "lang": "id"
+}

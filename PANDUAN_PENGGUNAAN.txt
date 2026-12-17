@@ -1,0 +1,28 @@
+PANDUAN PENGGUNAAN & DEPLOYMENT — RAPOR DIGITAL ABDUSSALAM (FINAL)
+================================================================
+
+1. MENJALANKAN SECARA LOKAL
+   - Buka file `index.html` menggunakan Google Chrome, Microsoft Edge, atau Firefox.
+   - Tidak memerlukan instalasi server atau database eksternal.
+
+2. AKUN LOGIN AWAL
+   - Administrator   : admin    / admin123
+   - Kepala Madrasah : kepala   / kepala123
+   - Operator        : operator / operator123
+   - Ustadz/Guru     : ustadz   / ustadz123
+   - Wali Kelas      : wali     / wali123
+   (Segera ubah/tambahkan akun melalui menu Pengaturan > Pengguna dan Hak Akses.)
+
+3. PENYIMPANAN & CADANGAN DATA
+   - Semua perubahan tersimpan otomatis di browser (IndexedDB/localStorage).
+   - Gunakan menu Pengaturan > Backup dan Restore untuk mengunduh file `.json`
+     dan simpan di Google Drive agar aman atau mudah dipindahkan ke perangkat lain.
+
+4. CETAK RAPOR & EKSPOR PDF
+   - Atur kertas (A4 / F4 / Kustom), margin, logo, kop, dan tanda tangan di menu Pengaturan.
+   - Buka Rapor > Preview Rapor / Cetak Rapor Individu / Cetak Rapor Satu Kelas / Leger Nilai,
+     lalu klik "Cetak / Simpan PDF" dan pilih "Save as PDF".
+
+5. HOSTING WEB (OPSIONAL PWA)
+   - Unggah seluruh isi folder (index.html, manifest.json, sw.js) ke hosting statis HTTPS
+     seperti Netlify, Vercel, GitHub Pages, atau Cloudflare Pages.
