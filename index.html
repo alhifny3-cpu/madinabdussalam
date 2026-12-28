@@ -595,6 +595,12 @@
     return { ...abs, total, pct: Math.round((abs.H / total) * 100), hasData: true };
   }
 
+  // Ranking score: 90% rata-rata akademik + 10% kehadiran (fallback 100% akademik jika belum ada absensi)
+  function calcRankingScore(avg, att) {
+    if (att && att.hasData) return (avg * 0.9) + (att.pct * 0.1);
+    return avg;
+  }
+
   function requireAdminPin(actionTitle, onSuccess) {
     ensureSimadinDefaults();
     const pin = (state.db.simadinConfig.adminPin || "").trim();
@@ -1094,10 +1100,13 @@
   function getSemById(id) { return state.db.semester.find(s => s.id === id); }
 
   function getSantriInKelas(kelasId) {
+    const hasTaAssignments = state.db.pembagianKelas.some(p => p.taId === state.activeTaId);
     const assignedIds = state.db.pembagianKelas
       .filter(p => p.taId === state.activeTaId && p.kelasId === kelasId)
       .map(p => p.santriId);
-    const list = state.db.santri.filter(s => assignedIds.includes(s.id) || s.kelasId === kelasId);
+    const list = hasTaAssignments
+      ? state.db.santri.filter(s => assignedIds.includes(s.id))
+      : state.db.santri.filter(s => assignedIds.includes(s.id) || s.kelasId === kelasId);
     // Deduplicate
     const seen = new Set();
     return list.filter(s => { if (seen.has(s.id)) return false; seen.add(s.id); return true; });
@@ -1812,10 +1821,18 @@
       mc.querySelectorAll("[data-edit-s]").forEach(b => b.onclick = () => openSantriModal(getSantriById(b.dataset.editS)));
       mc.querySelectorAll("[data-del-s]").forEach(b => b.onclick = () => {
         const s = getSantriById(b.dataset.delS);
-        confirmModal("Hapus Santri", `Yakin ingin menghapus data santri "${s.nama}"?`, () => {
+        confirmModal("Hapus Santri", `Yakin ingin menghapus data santri "${s.nama}" beserta seluruh nilai, absensi, catatan, dan arsip terkait?`, () => {
           state.db.santri = state.db.santri.filter(x => x.id !== s.id);
           state.db.pembagianKelas = state.db.pembagianKelas.filter(x => x.santriId !== s.id);
-          saveDB("Data santri dihapus");
+          state.db.nilai = state.db.nilai.filter(x => x.santriId !== s.id);
+          state.db.absensi = state.db.absensi.filter(x => x.santriId !== s.id);
+          state.db.keagamaan = state.db.keagamaan.filter(x => x.santriId !== s.id);
+          state.db.catatan = state.db.catatan.filter(x => x.santriId !== s.id);
+          state.db.arsipRapor = state.db.arsipRapor.filter(x => x.santriId !== s.id);
+          if (state.db.nfcCards && state.db.nfcCards[s.id]) delete state.db.nfcCards[s.id];
+          if (state.db.faceDescriptors && state.db.faceDescriptors[s.id]) delete state.db.faceDescriptors[s.id];
+          if (state.filters.santriId === s.id) state.filters.santriId = "";
+          saveDB("Data santri dan seluruh relasinya dihapus");
           renderCurrentPage();
         });
       });
@@ -2229,7 +2246,8 @@
               </div>
               <div class="flex gap-2">
                 ${t.id !== state.activeTaId ? `<button data-set-ta="${t.id}" class="px-3 py-1.5 rounded-lg bg-gold-100 text-gold-700 text-xs font-semibold hover:bg-gold-200">Aktifkan</button>` : ""}
-                ${canEditMaster() && state.db.tahunAjaran.length > 1 ? `<button data-del-ta="${t.id}" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ""}
+                ${canEditMaster() ? `<button data-edit-ta="${t.id}" class="p-1.5 rounded-lg hover:bg-slate-100 text-navy-800" title="Edit Tahun Ajaran"><i data-lucide="pencil" class="w-4 h-4"></i></button>` : ""}
+                ${canEditMaster() && state.db.tahunAjaran.length > 1 ? `<button data-del-ta="${t.id}" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600" title="Hapus Tahun Ajaran"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ""}
               </div>
             </div>`).join("")}
         </div>
@@ -2257,6 +2275,26 @@
           renderGlobalSelectors();
           renderCurrentPage();
         }
+      });
+      mc.querySelectorAll("[data-edit-ta]").forEach(b => b.onclick = () => {
+        const ta = state.db.tahunAjaran.find(x => x.id === b.dataset.editTa);
+        if (!ta) return;
+        openModal({
+          title: "Edit Tahun Ajaran",
+          size: "max-w-md",
+          bodyHTML: `<form id="m-ta-edit-form" class="space-y-3 text-xs">${inputField("Tahun Ajaran *", "nama", ta.nama)}${inputField("Keterangan", "keterangan", ta.keterangan || "")}</form>`,
+          footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-ta-edit-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan Perubahan</button>`,
+          onBind: (dlg) => dlg.querySelector("#m-ta-edit-save").onclick = () => {
+            const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-ta-edit-form")).entries());
+            if (!obj.nama.trim()) return toast("Nama wajib diisi", "error");
+            ta.nama = obj.nama.trim();
+            ta.keterangan = obj.keterangan.trim();
+            saveDB("Tahun ajaran diperbarui");
+            closeModal();
+            renderGlobalSelectors();
+            renderCurrentPage();
+          }
+        });
       });
       mc.querySelectorAll("[data-del-ta]").forEach(b => b.onclick = () => {
         state.db.tahunAjaran = state.db.tahunAjaran.filter(x => x.id !== b.dataset.delTa);
@@ -2397,7 +2435,7 @@
               </div>
               <h4 class="text-sm font-bold text-navy-900">${esc(kr.nama)}</h4>
               <p class="text-xs text-slate-600 leading-relaxed">${esc(kr.deskripsi)}</p>
-              ${canEditMaster() ? `<div class="pt-2 flex justify-end"><button data-del-kr="${kr.id}" class="text-xs text-rose-600 hover:underline">Hapus</button></div>` : ""}
+              ${canEditMaster() ? `<div class="pt-2 flex justify-end gap-3"><button data-edit-kr="${kr.id}" class="text-xs text-navy-800 font-semibold hover:underline">Edit</button><button data-del-kr="${kr.id}" class="text-xs text-rose-600 hover:underline">Hapus</button></div>` : ""}
             </div>`).join("")}
         </div>
       </div>
@@ -2422,6 +2460,33 @@
           closeModal();
           renderCurrentPage();
         }
+      });
+      mc.querySelectorAll("[data-edit-kr]").forEach(b => b.onclick = () => {
+        const kr = state.db.kurikulum.find(x => x.id === b.dataset.editKr);
+        if (!kr) return;
+        openModal({
+          title: "Edit Kurikulum",
+          bodyHTML: `<form id="m-kur-edit-form" class="space-y-3 text-xs">
+            ${inputField("Nama Kurikulum *", "nama", kr.nama)}
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Unit</label><select name="unit" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs">${["MDT","TPQ","Pondok"].map(u => `<option ${kr.unit===u?"selected":""}>${u}</option>`).join("")}</select></div>
+              ${inputField("Tahun", "tahun", kr.tahun || "2026")}
+            </div>
+            <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Deskripsi</label><textarea name="deskripsi" rows="3" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs">${esc(kr.deskripsi || "")}</textarea></div>
+          </form>`,
+          footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-kur-edit-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan Perubahan</button>`,
+          onBind: (dlg) => dlg.querySelector("#m-kur-edit-save").onclick = () => {
+            const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-kur-edit-form")).entries());
+            if (!obj.nama.trim()) return toast("Nama kurikulum wajib diisi", "error");
+            kr.nama = obj.nama.trim();
+            kr.unit = obj.unit;
+            kr.tahun = obj.tahun.trim();
+            kr.deskripsi = obj.deskripsi.trim();
+            saveDB("Kurikulum diperbarui");
+            closeModal();
+            renderCurrentPage();
+          }
+        });
       });
       mc.querySelectorAll("[data-del-kr]").forEach(b => b.onclick = () => {
         state.db.kurikulum = state.db.kurikulum.filter(x => x.id !== b.dataset.delKr);
@@ -2599,7 +2664,7 @@
               ${state.db.kelas.map(k => `<option value="${k.id}" ${k.id===kId?"selected":""}>${esc(k.nama)}</option>`).join("")}
             </select>
             <select id="in-mapel" class="px-3 py-2 rounded-xl border border-slate-300 font-semibold text-navy-900">
-              ${state.db.mapel.map(m => `<option value="${m.id}" ${m.id===mId?"selected":""}>${esc(m.kode)} — ${esc(m.nama)}</option>`).join("")}
+              ${(mapelList.length ? mapelList : state.db.mapel).map(m => `<option value="${m.id}" ${m.id===mId?"selected":""}>${esc(m.kode)} — ${esc(m.nama)}</option>`).join("")}
             </select>
             <span class="px-2.5 py-1 rounded-full bg-gold-50 border border-gold-200 text-gold-700 font-semibold">KKM: ${esc(mapel?.kkm ?? 75)}</span>
           </div>
@@ -2744,8 +2809,10 @@
       const valid = scores.filter(x => x !== null);
       const total = valid.reduce((a, b) => a + b, 0);
       const avg = valid.length ? total / valid.length : 0;
-      return { santri: s, scores, total, avg };
-    }).sort((a, b) => b.avg - a.avg);
+      const att = getAttendancePercent(s.id, kId);
+      const rankScore = calcRankingScore(avg, att);
+      return { santri: s, scores, total, avg, att, rankScore };
+    }).sort((a, b) => b.rankScore - a.rankScore || b.avg - a.avg);
 
     mc.innerHTML = `
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
@@ -2767,6 +2834,8 @@
                 ${mapelList.map(m => `<th class="py-2.5 px-2 text-center" title="${esc(m.nama)}">${esc(m.kode)}</th>`).join("")}
                 <th class="py-2.5 px-2 text-center bg-navy-800">Jumlah</th>
                 <th class="py-2.5 px-2 text-center bg-gold-600 text-white">Rata-rata</th>
+                <th class="py-2.5 px-2 text-center" title="Persentase Kehadiran">Hadir</th>
+                <th class="py-2.5 px-2 text-center bg-navy-700" title="Skor Ranking: 90% Rata-rata + 10% Kehadiran">Skor (90+10)</th>
                 <th class="py-2.5 px-2 text-center">Pred.</th>
               </tr>
             </thead>
@@ -2778,6 +2847,8 @@
                   ${r.scores.map(sc => `<td class="py-2.5 px-2 text-center">${sc !== null ? sc.toFixed(1) : `<span class="text-slate-300">-</span>`}</td>`).join("")}
                   <td class="py-2.5 px-2 text-center font-bold">${r.total.toFixed(1)}</td>
                   <td class="py-2.5 px-2 text-center font-extrabold text-navy-900 bg-gold-50">${r.avg.toFixed(1)}</td>
+                  <td class="py-2.5 px-2 text-center text-[11px]">${r.att.hasData ? `${r.att.pct}%` : `<span class="text-slate-300">-</span>`}</td>
+                  <td class="py-2.5 px-2 text-center font-bold text-navy-900 bg-slate-50">${r.rankScore.toFixed(1)}</td>
                   <td class="py-2.5 px-2 text-center font-bold">${getPredikat(r.avg).huruf}</td>
                 </tr>`).join("")}
             </tbody>
@@ -3070,6 +3141,109 @@
   }
 
 
+  let __faceApiLoaded = false;
+  async function ensureFaceApi() {
+    if (__faceApiLoaded && window.faceapi) return window.faceapi;
+    await new Promise((resolve, reject) => {
+      if (window.faceapi) return resolve();
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js";
+      s.onload = resolve;
+      s.onerror = () => reject(new Error("Gagal memuat library face-api.js (periksa koneksi internet)."));
+      document.head.appendChild(s);
+    });
+    const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model";
+    await Promise.all([
+      window.faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      window.faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+    ]);
+    __faceApiLoaded = true;
+    return window.faceapi;
+  }
+
+  function openFaceScanModal(onMatched) {
+    if (!state.db.faceDescriptors) state.db.faceDescriptors = {};
+    let stream = null;
+    const stopCam = () => {
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    };
+    const registeredCount = Object.keys(state.db.faceDescriptors).length;
+    openModal({
+      title: "Absen Wajah (Face Recognition)",
+      size: "max-w-lg",
+      bodyHTML: `
+        <div class="space-y-3 text-xs">
+          <div class="rounded-xl overflow-hidden bg-slate-900 relative aspect-video flex items-center justify-center">
+            <video id="face-video" autoplay muted playsinline class="w-full h-full object-cover"></video>
+            <div id="face-status" class="absolute bottom-2 left-2 right-2 px-3 py-1.5 rounded-lg bg-black/70 text-white text-[11px] text-center">Klik "Aktifkan Kamera" untuk mulai (terdaftar: ${registeredCount} wajah).</div>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <button id="btn-face-cam" class="px-3.5 py-2 rounded-xl bg-navy-900 text-white font-semibold">Aktifkan Kamera</button>
+            <button id="btn-face-detect" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-semibold" disabled>Pindai &amp; Absen</button>
+          </div>
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <label class="block text-[11px] font-semibold text-slate-600">Daftarkan / Ubah Wajah Santri</label>
+            <div class="flex gap-2">
+              <select id="face-santri-sel" class="flex-1 px-3 py-2 rounded-lg border border-slate-300">
+                ${state.db.santri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)}${state.db.faceDescriptors[s.id] ? " ✓" : ""}</option>`).join("")}
+              </select>
+              <button id="btn-face-reg" class="px-3.5 py-2 rounded-lg bg-gold-500 text-navy-950 font-semibold" disabled>Simpan Wajah</button>
+            </div>
+          </div>
+        </div>`,
+      footerHTML: `<button id="btn-face-close" class="px-4 py-2 rounded-lg border text-xs">Tutup</button>`,
+      onBind: (dlg) => {
+        const video = dlg.querySelector("#face-video");
+        const statusEl = dlg.querySelector("#face-status");
+        const btnCam = dlg.querySelector("#btn-face-cam");
+        const btnDet = dlg.querySelector("#btn-face-detect");
+        const btnReg = dlg.querySelector("#btn-face-reg");
+        dlg.querySelector("#btn-face-close").onclick = () => { stopCam(); closeModal(); };
+        btnCam.onclick = async () => {
+          try {
+            statusEl.textContent = "Memuat model pengenalan wajah & membuka kamera...";
+            await ensureFaceApi();
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+            video.srcObject = stream;
+            btnDet.disabled = false;
+            btnReg.disabled = false;
+            statusEl.textContent = "Kamera aktif. Hadapkan wajah ke kamera lalu pilih Pindai atau Simpan Wajah.";
+          } catch (err) {
+            statusEl.textContent = err.message || "Gagal mengaktifkan kamera / izin ditolak.";
+          }
+        };
+        btnReg.onclick = async () => {
+          const sid = dlg.querySelector("#face-santri-sel").value;
+          const santri = getSantriById(sid);
+          if (!santri) return;
+          statusEl.textContent = "Mendeteksi wajah untuk disimpan...";
+          const det = await window.faceapi.detectSingleFace(video, new window.faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+          if (!det) { statusEl.textContent = "Wajah tidak terdeteksi. Pastikan pencahayaan cukup."; return; }
+          state.db.faceDescriptors[sid] = Array.from(det.descriptor);
+          saveDB(`Wajah ${santri.nama} berhasil disimpan`);
+          statusEl.textContent = `Wajah ${santri.nama} tersimpan! Total terdaftar: ${Object.keys(state.db.faceDescriptors).length}.`;
+        };
+        btnDet.onclick = async () => {
+          const entries = Object.entries(state.db.faceDescriptors || {});
+          if (!entries.length) { statusEl.textContent = "Belum ada data wajah terdaftar."; return; }
+          statusEl.textContent = "Memindai wajah...";
+          const det = await window.faceapi.detectSingleFace(video, new window.faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+          if (!det) { statusEl.textContent = "Wajah tidak terdeteksi. Coba dekati kamera."; return; }
+          const labeled = entries.map(([sid, arr]) => new window.faceapi.LabeledFaceDescriptors(sid, [new Float32Array(arr)]));
+          const matcher = new window.faceapi.FaceMatcher(labeled, 0.55);
+          const best = matcher.findBestMatch(det.descriptor);
+          if (best.label === "unknown") { statusEl.textContent = "Wajah tidak dikenali. Silakan daftarkan terlebih dahulu."; return; }
+          const santri = getSantriById(best.label);
+          if (!santri) { statusEl.textContent = "Data santri tidak ditemukan."; return; }
+          stopCam();
+          closeModal();
+          onMatched(santri.nis);
+        };
+      }
+    });
+  }
+
   function renderAbsensiScan(mc) {
     ensureSimadinDefaults();
     const minPct = Number(state.db.simadinConfig.minAttendanceExam) || 75;
@@ -3101,6 +3275,9 @@
               <button id="btn-scan-submit" class="flex-1 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold">Catat Hadir</button>
               <button id="btn-nfc-read" class="px-3.5 py-3 rounded-xl bg-gold-500 hover:bg-gold-400 text-navy-950 text-xs font-semibold flex items-center gap-1.5" title="Baca NFC">
                 <i data-lucide="nfc" class="w-4 h-4"></i> NFC
+              </button>
+              <button id="btn-face-scan" class="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5" title="Absen Wajah">
+                <i data-lucide="scan-face" class="w-4 h-4"></i> Wajah
               </button>
             </div>
           </div>
@@ -3174,7 +3351,7 @@
         showFb(false, `<strong>Tidak memenuhi syarat ujian!</strong> ${esc(santri.nama)} memiliki kehadiran <strong>${att.pct}%</strong> (minimal ${minPct}%).`);
         return;
       }
-      let existing = state.db.absensi.find(a => a.tanggal === tgl && a.santriId === santri.id);
+      let existing = state.db.absensi.find(a => a.taId === state.activeTaId && a.semId === state.activeSemId && a.tanggal === tgl && a.santriId === santri.id);
       if (existing) existing.status = "H";
       else state.db.absensi.push({ id: uid("ab"), taId: state.activeTaId, semId: state.activeSemId, tanggal: tgl, kelasId: santri.kelasId, santriId: santri.id, status: "H", catatan: `Scan ${mode.toUpperCase()}` });
       state.db.scanLog.push({ waktu: timeStr, nis: santri.nis, nama: santri.nama, kelas: kelas?.nama || "-", mode, status: "Hadir tercatat", ok: true });
@@ -3197,6 +3374,7 @@
     const inp = mc.querySelector("#scan-input");
     mc.querySelector("#btn-scan-submit").onclick = () => processCode(inp.value);
     inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); processCode(inp.value); } });
+    mc.querySelector("#btn-face-scan").onclick = () => openFaceScanModal(processCode);
     mc.querySelector("#btn-nfc-read").onclick = async () => {
       if (!("NDEFReader" in window)) {
         return showFb(false, "Perangkat / browser ini belum mendukung <strong>Web NFC</strong>. Gunakan Google Chrome di Android dengan NFC aktif, atau gunakan scanner Barcode/input NIS.");
@@ -3918,7 +4096,11 @@
     const ta = getTaById(state.activeTaId);
     const sem = getSemById(state.activeSemId);
     const pc = state.db.printConfig;
-    const widthStyle = pc.paperSize === "F4" ? "max-width: 215mm; min-height: 315mm;" : "max-width: 210mm; min-height: 292mm;";
+    const widthStyle = pc.paperSize === "F4"
+      ? "max-width: 215mm; min-height: 315mm;"
+      : pc.paperSize === "Custom"
+        ? `max-width: ${Number(pc.customWidthMm) || 210}mm; min-height: ${Number(pc.customHeightMm) || 297}mm;`
+        : "max-width: 210mm; min-height: 292mm;";
 
     if (jenis === "cover") {
       return `
@@ -4067,10 +4249,11 @@
     const mapelList = getMapelForKelas(kelas?.id);
     const nRows = mapelList.map(m => {
       const rec = state.db.nilai.find(n => n.taId === state.activeTaId && n.semId === state.activeSemId && n.santriId === santri.id && n.mapelId === m.id);
-      const akhir = rec ? calcNilaiAkhir(rec) : 0;
-      return { mapel: m, rec, akhir, pred: getPredikat(akhir) };
+      const akhir = rec ? calcNilaiAkhir(rec) : null;
+      return { mapel: m, rec, akhir, pred: akhir !== null ? getPredikat(akhir) : { huruf: "-", keterangan: "Belum dinilai" } };
     });
-    const avg = nRows.length ? (nRows.reduce((a, b) => a + b.akhir, 0) / nRows.length).toFixed(1) : "0.0";
+    const gradedRows = nRows.filter(r => r.akhir !== null);
+    const avg = gradedRows.length ? (gradedRows.reduce((a, b) => a + b.akhir, 0) / gradedRows.length).toFixed(1) : "0.0";
 
     return `
       <div class="rapor-sheet p-5" style="${widthStyle}">
@@ -4096,8 +4279,8 @@
                   <td class="text-center">${i + 1}</td>
                   <td class="font-semibold">${esc(r.mapel.nama)}</td>
                   <td class="text-center">${esc(r.mapel.kkm)}</td>
-                  ${cfg.showNilaiAngka ? `<td class="text-center font-bold">${r.akhir.toFixed(1)}${state.filters.raporBilingual ? `<div class="font-arabic text-xs text-slate-600">${toArabicDigits(r.akhir.toFixed(1))}</div>` : ""}</td>` : ""}
-                  ${cfg.showNilaiHuruf ? `<td class="text-[10.5px]">${esc(numberToTerbilang(r.akhir))}${state.filters.raporBilingual ? `<div class="font-arabic text-xs text-slate-600" dir="rtl">${numberToArabicTerbilang(r.akhir)}</div>` : ""}</td>` : ""}
+                  ${cfg.showNilaiAngka ? `<td class="text-center font-bold">${r.akhir !== null ? `${r.akhir.toFixed(1)}${state.filters.raporBilingual ? `<div class="font-arabic text-xs text-slate-600">${toArabicDigits(r.akhir.toFixed(1))}</div>` : ""}` : "-"}</td>` : ""}
+                  ${cfg.showNilaiHuruf ? `<td class="text-[10.5px]">${r.akhir !== null ? `${esc(numberToTerbilang(r.akhir))}${state.filters.raporBilingual ? `<div class="font-arabic text-xs text-slate-600" dir="rtl">${numberToArabicTerbilang(r.akhir)}</div>` : ""}` : "-"}</td>` : ""}
                   ${cfg.showPredikat ? `<td class="text-center font-bold">${esc(r.pred.huruf)}</td>` : ""}
                   ${cfg.showDeskripsi ? `<td class="text-[10.5px]">${esc(r.rec?.deskripsi || r.pred.keterangan)}</td>` : ""}
                 </tr>`).join("")}
@@ -4148,12 +4331,15 @@
     const rows = santriList.map(s => {
       const scores = mapelList.map(m => {
         const rec = state.db.nilai.find(n => n.taId === state.activeTaId && n.semId === state.activeSemId && n.kelasId === kId && n.santriId === s.id && n.mapelId === m.id);
-        return rec ? calcNilaiAkhir(rec) : 0;
+        return rec ? calcNilaiAkhir(rec) : null;
       });
-      const total = scores.reduce((a, b) => a + b, 0);
-      const avg = scores.length ? total / scores.length : 0;
-      return { s, scores, total, avg, abs: getAbsensiSummary(s.id, kId) };
-    }).sort((a, b) => b.avg - a.avg);
+      const valid = scores.filter(x => x !== null);
+      const total = valid.reduce((a, b) => a + b, 0);
+      const avg = valid.length ? total / valid.length : 0;
+      const att = getAttendancePercent(s.id, kId);
+      const rankScore = calcRankingScore(avg, att);
+      return { s, scores, total, avg, att, rankScore, abs: getAbsensiSummary(s.id, kId) };
+    }).sort((a, b) => b.rankScore - a.rankScore || b.avg - a.avg);
 
     mc.innerHTML = `
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 no-print flex flex-wrap items-center justify-between gap-3">
@@ -4171,7 +4357,7 @@
             <tr>
               <th>Rank</th><th>NIS</th><th>Nama Santri</th>
               ${mapelList.map(m => `<th>${esc(m.kode)}</th>`).join("")}
-              <th>Jumlah</th><th>Rata-rata</th><th>S</th><th>I</th><th>A</th>
+              <th>Jumlah</th><th>Rata-rata</th><th>Hadir</th><th>Skor (90+10)</th><th>S</th><th>I</th><th>A</th>
             </tr>
           </thead>
           <tbody>
@@ -4180,9 +4366,11 @@
                 <td class="text-center font-bold">${i+1}</td>
                 <td class="text-center font-mono">${esc(r.s.nis)}</td>
                 <td class="font-semibold">${esc(r.s.nama)}</td>
-                ${r.scores.map(sc => `<td class="text-center">${sc.toFixed(1)}</td>`).join("")}
+                ${r.scores.map(sc => `<td class="text-center">${sc !== null ? sc.toFixed(1) : "-"}</td>`).join("")}
                 <td class="text-center font-bold">${r.total.toFixed(1)}</td>
                 <td class="text-center font-bold">${r.avg.toFixed(1)}</td>
+                <td class="text-center">${r.att.hasData ? `${r.att.pct}%` : "-"}</td>
+                <td class="text-center font-bold">${r.rankScore.toFixed(1)}</td>
                 <td class="text-center">${r.abs.S}</td>
                 <td class="text-center">${r.abs.I}</td>
                 <td class="text-center">${r.abs.A}</td>
@@ -4590,7 +4778,7 @@
                   <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(u.nama)}</td>
                   <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-gold-100 text-gold-700 font-semibold text-[10px]">${esc(u.role)}</span></td>
                   <td class="py-2.5 px-3">${u.active ? "Aktif" : "Nonaktif"}</td>
-                  <td class="py-2.5 px-3 text-right">${canManageSettings() && u.username !== "admin" ? `<button data-del-u="${u.id}" class="text-rose-600 hover:underline">Hapus</button>` : "-"}</td>
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">${canManageSettings() ? `<button data-edit-u="${u.id}" class="text-navy-800 font-semibold hover:underline">Edit</button>` : ""}${canManageSettings() && u.username !== "admin" ? `<button data-del-u="${u.id}" class="text-rose-600 hover:underline">Hapus</button>` : (!canManageSettings() ? "-" : "")}</td>
                 </tr>`).join("")}
             </tbody>
           </table>
@@ -4616,6 +4804,39 @@
           closeModal();
           renderCurrentPage();
         }
+      });
+      mc.querySelectorAll("[data-edit-u]").forEach(b => b.onclick = () => {
+        const u = state.db.users.find(x => x.id === b.dataset.editU);
+        if (!u) return;
+        const roles = ["Administrator","Kepala Madrasah","Operator","Ustadz/Guru","Wali Kelas"];
+        openModal({
+          title: `Edit Pengguna — ${esc(u.username)}`,
+          size: "max-w-md",
+          bodyHTML: `<form id="m-user-edit-form" class="space-y-3 text-xs">
+            ${inputField("Nama Lengkap *", "nama", u.nama || "")}
+            ${inputField("Email", "email", u.email || "", "email")}
+            ${inputField("Kata Sandi Baru (kosongkan jika tidak diubah)", "password", "", "password")}
+            <div><label class="block text-[11px] font-semibold mb-1">Peran</label><select name="role" class="w-full px-3 py-2 rounded-lg border border-slate-300" ${u.username === "admin" ? "disabled" : ""}>${roles.map(r => `<option ${u.role===r?"selected":""}>${r}</option>`).join("")}</select></div>
+            ${u.username !== "admin" ? `<label class="inline-flex items-center gap-2"><input type="checkbox" name="active" ${u.active?"checked":""} class="rounded" /><span>Akun Aktif</span></label>` : ""}
+          </form>`,
+          footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-user-edit-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan Perubahan</button>`,
+          onBind: (dlg) => dlg.querySelector("#m-user-edit-save").onclick = () => {
+            const fd = new FormData(dlg.querySelector("#m-user-edit-form"));
+            const nama = String(fd.get("nama") || "").trim();
+            if (!nama) return toast("Nama lengkap wajib diisi", "error");
+            u.nama = nama;
+            u.email = String(fd.get("email") || "").trim();
+            if (u.username !== "admin") {
+              u.role = String(fd.get("role") || u.role);
+              u.active = fd.has("active");
+            }
+            const newPwd = String(fd.get("password") || "");
+            if (newPwd) u.passwordHash = hashPwd(newPwd);
+            saveDB("Data pengguna diperbarui");
+            closeModal();
+            renderCurrentPage();
+          }
+        });
       });
       mc.querySelectorAll("[data-del-u]").forEach(b => b.onclick = () => {
         state.db.users = state.db.users.filter(x => x.id !== b.dataset.delU);
