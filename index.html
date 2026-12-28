@@ -554,13 +554,67 @@
         adminPin: "",
         waTemplate: "Assalamu'alaikum Wr. Wb. Yth. Wali Santri {NAMA} (Kelas {KELAS}). Saat ini persentase kehadiran ananda tercatat {PERSEN}% (Hadir: {H}, Sakit: {S}, Izin: {I}, Alpa: {A}). Mohon perhatian dan kerja samanya. Terima kasih — {LEMBAGA}.",
         gasUrl: "",
+        autoSync: true,
+        updatedAt: 0,
         lastSyncAt: "",
         offlineQueue: []
       };
     }
+    if (typeof state.db.simadinConfig.autoSync !== "boolean") state.db.simadinConfig.autoSync = true;
+    if (typeof state.db.simadinConfig.updatedAt !== "number") state.db.simadinConfig.updatedAt = 0;
     if (!Array.isArray(state.db.ruangUjian)) state.db.ruangUjian = [];
     if (!state.db.nfcCards || typeof state.db.nfcCards !== "object") state.db.nfcCards = {};
     if (!Array.isArray(state.db.scanLog)) state.db.scanLog = [];
+    if (!state.db.keuangan || typeof state.db.keuangan !== "object") {
+      state.db.keuangan = {
+        jenis: [
+          { id: "jb1", nama: "SPP / Syahriah MDT", unit: "MDT", nominal: 50000, periode: "Bulanan" },
+          { id: "jb2", nama: "Infaq TPQ", unit: "TPQ", nominal: 35000, periode: "Bulanan" },
+          { id: "jb3", nama: "Uang Makan & Asrama Pondok", unit: "Pondok", nominal: 350000, periode: "Bulanan" },
+          { id: "jb4", nama: "Biaya Ujian Semester", unit: "Semua", nominal: 75000, periode: "Semester" }
+        ],
+        pembayaran: [],
+        kas: []
+      };
+    }
+    if (!Array.isArray(state.db.keuangan.jenis)) state.db.keuangan.jenis = [];
+    if (!Array.isArray(state.db.keuangan.pembayaran)) state.db.keuangan.pembayaran = [];
+    if (!Array.isArray(state.db.keuangan.kas)) state.db.keuangan.kas = [];
+    if (!state.db.kesantrian || typeof state.db.kesantrian !== "object") {
+      state.db.kesantrian = {
+        kamar: [
+          { id: "km1", nama: "Kamar Abu Bakar", gedung: "Putra A", kapasitas: 12, musyrif: "", unit: "Pondok" },
+          { id: "km2", nama: "Kamar Khadijah", gedung: "Putri A", kapasitas: 12, musyrif: "", unit: "Pondok" }
+        ],
+        penempatan: {},
+        perizinan: [],
+        poin: [],
+        kesehatan: []
+      };
+    }
+    if (!Array.isArray(state.db.kesantrian.kamar)) state.db.kesantrian.kamar = [];
+    if (!state.db.kesantrian.penempatan || typeof state.db.kesantrian.penempatan !== "object") state.db.kesantrian.penempatan = {};
+    if (!Array.isArray(state.db.kesantrian.perizinan)) state.db.kesantrian.perizinan = [];
+    if (!Array.isArray(state.db.kesantrian.poin)) state.db.kesantrian.poin = [];
+    if (!Array.isArray(state.db.kesantrian.kesehatan)) state.db.kesantrian.kesehatan = [];
+    if (!state.db.jadwalKbm || typeof state.db.jadwalKbm !== "object") {
+      state.db.jadwalKbm = { jadwal: [], jurnal: [], kalender: [] };
+    }
+    if (!Array.isArray(state.db.jadwalKbm.jadwal)) state.db.jadwalKbm.jadwal = [];
+    if (!Array.isArray(state.db.jadwalKbm.jurnal)) state.db.jadwalKbm.jurnal = [];
+    if (!Array.isArray(state.db.jadwalKbm.kalender)) state.db.jadwalKbm.kalender = [];
+    if (!state.db.psbAlumni || typeof state.db.psbAlumni !== "object") {
+      state.db.psbAlumni = { pendaftar: [], alumni: [] };
+    }
+    if (!Array.isArray(state.db.psbAlumni.pendaftar)) state.db.psbAlumni.pendaftar = [];
+    if (!Array.isArray(state.db.psbAlumni.alumni)) state.db.psbAlumni.alumni = [];
+    if (!state.db.layanan || typeof state.db.layanan !== "object") {
+      state.db.layanan = { tabungan: [], buku: [], pinjam: [], sarpras: [] };
+    }
+    if (!Array.isArray(state.db.layanan.tabungan)) state.db.layanan.tabungan = [];
+    if (!Array.isArray(state.db.layanan.buku)) state.db.layanan.buku = [];
+    if (!Array.isArray(state.db.layanan.pinjam)) state.db.layanan.pinjam = [];
+    if (!Array.isArray(state.db.layanan.sarpras)) state.db.layanan.sarpras = [];
   }
 
   function toArabicDigits(val) {
@@ -1021,6 +1075,47 @@
       ]
     },
     {
+      id: "keuangan", label: "Keuangan & SPP", icon: "wallet", roles: ["Administrator","Kepala Madrasah","Operator"],
+      children: [
+        { id: "pembayaran", label: "Pembayaran & Kwitansi" },
+        { id: "tunggakan", label: "Tunggakan & WA Tagihan" },
+        { id: "kas", label: "Kas Masuk / Keluar" },
+        { id: "posBiaya", label: "Pos Biaya / Tarif" }
+      ]
+    },
+    {
+      id: "kesantrian", label: "Kesantrian & Asrama", icon: "building-2", roles: ["Administrator","Kepala Madrasah","Operator","Ustadz/Guru","Wali Kelas"],
+      children: [
+        { id: "asrama", label: "Kamar & Penghuni" },
+        { id: "perizinan", label: "Perizinan Pulang / Keluar" },
+        { id: "poin", label: "Poin Prestasi & Pelanggaran" },
+        { id: "kesehatan", label: "Kesehatan / UKP" }
+      ]
+    },
+    {
+      id: "jadwalKbm", label: "Jadwal & KBM", icon: "calendar-days", roles: ["Administrator","Kepala Madrasah","Operator","Ustadz/Guru","Wali Kelas"],
+      children: [
+        { id: "jadwal", label: "Jadwal Pelajaran & Halaqah" },
+        { id: "jurnal", label: "Jurnal Mengajar Guru" },
+        { id: "kalender", label: "Kalender & Agenda" }
+      ]
+    },
+    {
+      id: "psbAlumni", label: "PPDB/PSB & Alumni", icon: "user-plus", roles: ["Administrator","Kepala Madrasah","Operator"],
+      children: [
+        { id: "pendaftar", label: "Pendaftaran Santri Baru" },
+        { id: "alumni", label: "Alumni & Mutasi" }
+      ]
+    },
+    {
+      id: "layanan", label: "Layanan & Sarpras", icon: "layers", roles: ["Administrator","Kepala Madrasah","Operator","Wali Kelas"],
+      children: [
+        { id: "tabungan", label: "Tabungan / Uang Saku" },
+        { id: "perpustakaan", label: "Perpustakaan & Kitab" },
+        { id: "sarpras", label: "Inventaris Sarpras" }
+      ]
+    },
+    {
       id: "ujianKartu", label: "Ujian & Kartu", icon: "id-card", roles: ["Administrator","Kepala Madrasah","Operator","Wali Kelas"],
       children: [
         { id: "kartu", label: "Kartu Santri & Ujian" },
@@ -1161,8 +1256,111 @@
     return ids.map(id => getMapelById(id)).filter(Boolean);
   }
 
-  function saveDB(msg = null) {
+  let __syncTimer = null;
+  let __syncInFlight = false;
+  let __syncDirty = false;
+
+  function canAutoSync() {
+    const sc = state.db?.simadinConfig;
+    return !!(sc && sc.gasUrl && sc.autoSync !== false);
+  }
+
+  function scheduleAutoSync(delayMs = 3000) {
+    if (!canAutoSync()) return;
+    __syncDirty = true;
+    if (!navigator.onLine) return;
+    clearTimeout(__syncTimer);
+    __syncTimer = setTimeout(() => { autoPushToCloud(true); }, delayMs);
+  }
+
+  async function autoPushToCloud(silent = true) {
+    const sc = state.db?.simadinConfig;
+    if (!sc?.gasUrl || !navigator.onLine || __syncInFlight) return false;
+    __syncInFlight = true;
+    try {
+      const payload = JSON.stringify({
+        action: "syncAllDataToDrive",
+        updatedAt: sc.updatedAt || Date.now(),
+        db: state.db
+      });
+      const res = await fetch(sc.gasUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: payload
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      sc.lastSyncAt = new Date().toLocaleString("id-ID");
+      sc.offlineQueue = [];
+      __syncDirty = false;
+      Storage.save(state.db);
+      if (!silent) toast("Sinkronisasi otomatis ke Drive berhasil!", "success");
+      return true;
+    } catch (err) {
+      __syncDirty = true;
+      if (!silent) toast("Belum bisa sinkron ke Drive (tersimpan lokal).", "warning");
+      return false;
+    } finally {
+      __syncInFlight = false;
+    }
+  }
+
+  async function autoPullIfNewer(silent = true) {
+    const sc = state.db?.simadinConfig;
+    if (!sc?.gasUrl || !navigator.onLine || __syncInFlight) return false;
+    __syncInFlight = true;
+    try {
+      const res = await fetch(`${sc.gasUrl}?action=pullAllDataFromDrive`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const incoming = json.db || json.data;
+      const remoteTs = Number(json.updatedAt || incoming?.simadinConfig?.updatedAt || 0);
+      const localTs = Number(sc.updatedAt || 0);
+      if (!incoming || !Array.isArray(incoming.santri)) return false;
+      if (remoteTs > localTs && !__syncDirty) {
+        state.db = incoming;
+        ensureSimadinDefaults();
+        state.db.simadinConfig.updatedAt = remoteTs;
+        state.db.simadinConfig.lastSyncAt = new Date().toLocaleString("id-ID");
+        Storage.save(state.db);
+        renderGlobalSelectors();
+        if (state.user) renderCurrentPage();
+        if (!silent) toast("Data terbaru otomatis ditarik dari Drive!", "success");
+        return true;
+      }
+      return false;
+    } catch (err) {
+      return false;
+    } finally {
+      __syncInFlight = false;
+    }
+  }
+
+  function initAutoSync() {
+    window.addEventListener("online", async () => {
+      if (!canAutoSync()) return;
+      if (__syncDirty || (state.db.simadinConfig.offlineQueue || []).length > 0) {
+        const ok = await autoPushToCloud(true);
+        if (ok) toast("Internet terhubung — perubahan lokal otomatis disinkronkan!", "success");
+      } else {
+        await autoPullIfNewer(false);
+      }
+    });
+    setInterval(() => {
+      if (!document.hidden && navigator.onLine && canAutoSync() && __syncDirty) {
+        autoPushToCloud(true);
+      }
+    }, 60000);
+    if (canAutoSync() && navigator.onLine) {
+      setTimeout(() => { autoPullIfNewer(true); }, 1500);
+    }
+  }
+
+  function saveDB(msg = null, skipAutoSync = false) {
+    if (!skipAutoSync && state.db?.simadinConfig) {
+      state.db.simadinConfig.updatedAt = Date.now();
+    }
     Storage.save(state.db);
+    if (!skipAutoSync) scheduleAutoSync(3000);
     if (msg) toast(msg, "success");
   }
 
@@ -1430,6 +1628,11 @@
       else if (p === "penilaian") renderPenilaianPage(mc, s);
       else if (p === "keagamaan") renderKeagamaanPage(mc, s);
       else if (p === "absensi") renderAbsensiPage(mc, s);
+      else if (p === "keuangan") renderKeuanganPage(mc, s);
+      else if (p === "kesantrian") renderKesantrianPage(mc, s);
+      else if (p === "jadwalKbm") renderJadwalKbmPage(mc, s);
+      else if (p === "psbAlumni") renderPsbAlumniPage(mc, s);
+      else if (p === "layanan") renderLayananPage(mc, s);
       else if (p === "ujianKartu") renderUjianKartuPage(mc, s);
       else if (p === "rapor") renderRaporPage(mc, s);
       else if (p === "imporEkspor") renderImporEksporPage(mc, s);
@@ -1831,6 +2034,17 @@
           state.db.arsipRapor = state.db.arsipRapor.filter(x => x.santriId !== s.id);
           if (state.db.nfcCards && state.db.nfcCards[s.id]) delete state.db.nfcCards[s.id];
           if (state.db.faceDescriptors && state.db.faceDescriptors[s.id]) delete state.db.faceDescriptors[s.id];
+          if (state.db.keuangan) state.db.keuangan.pembayaran = state.db.keuangan.pembayaran.filter(x => x.santriId !== s.id);
+          if (state.db.kesantrian) {
+            delete state.db.kesantrian.penempatan[s.id];
+            state.db.kesantrian.perizinan = state.db.kesantrian.perizinan.filter(x => x.santriId !== s.id);
+            state.db.kesantrian.poin = state.db.kesantrian.poin.filter(x => x.santriId !== s.id);
+            state.db.kesantrian.kesehatan = state.db.kesantrian.kesehatan.filter(x => x.santriId !== s.id);
+          }
+          if (state.db.layanan) {
+            state.db.layanan.tabungan = state.db.layanan.tabungan.filter(x => x.santriId !== s.id);
+            state.db.layanan.pinjam = state.db.layanan.pinjam.filter(x => x.santriId !== s.id);
+          }
           if (state.filters.santriId === s.id) state.filters.santriId = "";
           saveDB("Data santri dan seluruh relasinya dihapus");
           renderCurrentPage();
@@ -3624,6 +3838,1426 @@
   /* =====================================================================
      13B. UJIAN & KARTU (KARTU SANTRI CR-80, KARTU UJIAN, RUANG & ACAK KURSI, NFC)
   ===================================================================== */
+
+  /* =====================================================================
+     13B. KEUANGAN & SPP TERPADU (MDT, TPQ & PESANTREN)
+  ===================================================================== */
+  const BULAN_LIST = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+  function fmtRp(v) {
+    return "Rp " + Number(v || 0).toLocaleString("id-ID");
+  }
+  function waCleanPhone(raw) {
+    let p = String(raw || "").replace(/[^0-9]/g, "");
+    if (!p) return "";
+    if (p.startsWith("0")) p = "62" + p.slice(1);
+    return p;
+  }
+
+  function renderKeuanganPage(mc, sub) {
+    ensureSimadinDefaults();
+    if (sub === "tunggakan") return renderKeuanganTunggakan(mc);
+    if (sub === "kas") return renderKeuanganKas(mc);
+    if (sub === "posBiaya") return renderKeuanganPosBiaya(mc);
+    return renderKeuanganPembayaran(mc);
+  }
+
+  function renderKeuanganPembayaran(mc) {
+    const k = state.db.keuangan;
+    const now = new Date();
+    const curBulan = BULAN_LIST[now.getMonth()];
+    const curTahun = String(now.getFullYear());
+    const q = (state.filters.keuSearch || "").toLowerCase();
+    const fJenis = state.filters.keuJenis || "";
+    const filtered = k.pembayaran.filter(p => {
+      const s = getSantriById(p.santriId);
+      if (fJenis && p.jenisId !== fJenis) return false;
+      if (q && !(String(s?.nama || "").toLowerCase().includes(q) || String(p.noKwitansi || "").toLowerCase().includes(q))) return false;
+      return true;
+    }).sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || ""));
+
+    const totalBayar = k.pembayaran.reduce((a, b) => a + Number(b.nominal || 0), 0);
+    const totalMasukKas = k.kas.filter(x => x.tipe === "masuk").reduce((a, b) => a + Number(b.nominal || 0), 0);
+    const totalKeluarKas = k.kas.filter(x => x.tipe === "keluar").reduce((a, b) => a + Number(b.nominal || 0), 0);
+    const saldo = totalBayar + totalMasukKas - totalKeluarKas;
+
+    mc.innerHTML = `
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+            <div class="text-[11px] text-slate-500 font-semibold">Total SPP / Pembayaran</div>
+            <div class="text-lg font-extrabold text-navy-900 mt-1">${fmtRp(totalBayar)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+            <div class="text-[11px] text-slate-500 font-semibold">Kas Masuk Lainnya</div>
+            <div class="text-lg font-extrabold text-emerald-700 mt-1">${fmtRp(totalMasukKas)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+            <div class="text-[11px] text-slate-500 font-semibold">Total Pengeluaran</div>
+            <div class="text-lg font-extrabold text-rose-700 mt-1">${fmtRp(totalKeluarKas)}</div>
+          </div>
+          <div class="bg-navy-900 text-white rounded-2xl p-4 shadow-sm">
+            <div class="text-[11px] text-gold-300 font-semibold">Saldo Akhir Gabungan</div>
+            <div class="text-lg font-extrabold mt-1">${fmtRp(saldo)}</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <input id="keu-search" type="search" value="${esc(state.filters.keuSearch || "")}" placeholder="Cari santri / no. kwitansi..." class="px-3 py-2 rounded-xl border border-slate-300 w-56" />
+              <select id="keu-jenis-filter" class="px-3 py-2 rounded-xl border border-slate-300">
+                <option value="">Semua Pos Biaya</option>
+                ${k.jenis.map(j => `<option value="${j.id}" ${fJenis===j.id?"selected":""}>${esc(j.nama)} (${esc(j.unit)})</option>`).join("")}
+              </select>
+            </div>
+            <button id="btn-add-bayar" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4 text-gold-400"></i> Catat Pembayaran
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="bg-navy-50 text-navy-900 text-left">
+                  <th class="py-2.5 px-3 rounded-l-lg">Kwitansi</th>
+                  <th class="py-2.5 px-3">Tanggal</th>
+                  <th class="py-2.5 px-3">Santri</th>
+                  <th class="py-2.5 px-3">Pos Biaya</th>
+                  <th class="py-2.5 px-3">Periode</th>
+                  <th class="py-2.5 px-3 text-right">Nominal</th>
+                  <th class="py-2.5 px-3">Metode</th>
+                  <th class="py-2.5 px-3 text-right rounded-r-lg">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filtered.map(p => {
+                  const s = getSantriById(p.santriId);
+                  const j = k.jenis.find(x => x.id === p.jenisId);
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-2.5 px-3 font-mono font-bold text-navy-900">${esc(p.noKwitansi)}</td>
+                      <td class="py-2.5 px-3">${formatDateID(p.tanggal)}</td>
+                      <td class="py-2.5 px-3 font-semibold">${esc(s?.nama || "-")}</td>
+                      <td class="py-2.5 px-3">${esc(j?.nama || "-")}</td>
+                      <td class="py-2.5 px-3">${esc(p.bulan)} ${esc(p.tahun)}</td>
+                      <td class="py-2.5 px-3 text-right font-bold text-emerald-700">${fmtRp(p.nominal)}</td>
+                      <td class="py-2.5 px-3">${esc(p.metode || "Tunai")}</td>
+                      <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                        <button data-kwitansi="${p.id}" class="text-navy-800 font-semibold hover:underline">Kwitansi</button>
+                        <button data-del-bayar="${p.id}" class="text-rose-600 hover:underline">Hapus</button>
+                      </td>
+                    </tr>`;
+                }).join("") || `<tr><td colspan="8" class="text-center py-8 text-slate-400">Belum ada transaksi pembayaran tercatat.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    mc.querySelector("#keu-search").oninput = (e) => { state.filters.keuSearch = e.target.value; renderKeuanganPembayaran(mc); if (window.lucide) lucide.createIcons({ nodes: [mc] }); };
+    mc.querySelector("#keu-jenis-filter").onchange = (e) => { state.filters.keuJenis = e.target.value; renderKeuanganPembayaran(mc); if (window.lucide) lucide.createIcons({ nodes: [mc] }); };
+    mc.querySelector("#btn-add-bayar").onclick = () => {
+      if (!state.db.santri.length) return toast("Tambahkan data santri terlebih dahulu", "error");
+      if (!k.jenis.length) return toast("Tambahkan pos biaya terlebih dahulu", "error");
+      const firstJ = k.jenis[0];
+      openModal({
+        title: "Catat Pembayaran Santri",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-bayar-form" class="space-y-3 text-xs">
+          <div><label class="block text-[11px] font-semibold mb-1">Santri *</label><select name="santriId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.santri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)} (${esc(s.unit)})</option>`).join("")}</select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Pos Biaya *</label><select id="m-bayar-jenis" name="jenisId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${k.jenis.map(j => `<option value="${j.id}" data-nom="${j.nominal}">${esc(j.nama)} (${esc(j.unit)}) — ${fmtRp(j.nominal)}</option>`).join("")}</select></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[11px] font-semibold mb-1">Bulan</label><select name="bulan" class="w-full px-3 py-2 rounded-lg border border-slate-300">${BULAN_LIST.map(b => `<option ${b===curBulan?"selected":""}>${b}</option>`).join("")}</select></div>
+            ${inputField("Tahun", "tahun", curTahun)}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${inputField("Nominal (Rp) *", "nominal", String(firstJ.nominal), "number")}
+            ${inputField("Tanggal *", "tanggal", todayISO(), "date")}
+          </div>
+          <div><label class="block text-[11px] font-semibold mb-1">Metode</label><select name="metode" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>Tunai</option><option>Transfer Bank</option><option>QRIS</option></select></div>
+          ${inputField("Catatan", "catatan", "")}
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-bayar-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan Pembayaran</button>`,
+        onBind: (dlg) => {
+          const jSel = dlg.querySelector("#m-bayar-jenis");
+          const nomInp = dlg.querySelector("input[name='nominal']");
+          jSel.onchange = () => {
+            const opt = jSel.options[jSel.selectedIndex];
+            if (opt?.dataset?.nom) nomInp.value = opt.dataset.nom;
+          };
+          dlg.querySelector("#m-bayar-save").onclick = () => {
+            const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-bayar-form")).entries());
+            const nom = Number(obj.nominal || 0);
+            if (!nom || nom <= 0) return toast("Nominal harus lebih dari 0", "error");
+            const seq = String(k.pembayaran.length + 1).padStart(4, "0");
+            k.pembayaran.push({
+              id: uid("byr"),
+              noKwitansi: `KW-${curTahun}-${seq}`,
+              tanggal: obj.tanggal || todayISO(),
+              santriId: obj.santriId,
+              jenisId: obj.jenisId,
+              bulan: obj.bulan,
+              tahun: obj.tahun,
+              nominal: nom,
+              metode: obj.metode,
+              catatan: obj.catatan.trim()
+            });
+            saveDB("Pembayaran berhasil dicatat");
+            closeModal();
+            renderKeuanganPembayaran(mc);
+            if (window.lucide) lucide.createIcons({ nodes: [mc] });
+          };
+        }
+      });
+    };
+
+    mc.querySelectorAll("[data-del-bayar]").forEach(b => b.onclick = () => {
+      confirmModal("Hapus Pembayaran", "Yakin ingin menghapus transaksi pembayaran ini?", () => {
+        k.pembayaran = k.pembayaran.filter(x => x.id !== b.dataset.delBayar);
+        saveDB("Transaksi pembayaran dihapus");
+        renderKeuanganPembayaran(mc);
+        if (window.lucide) lucide.createIcons({ nodes: [mc] });
+      });
+    });
+
+    mc.querySelectorAll("[data-kwitansi]").forEach(b => b.onclick = () => {
+      const p = k.pembayaran.find(x => x.id === b.dataset.kwitansi);
+      if (!p) return;
+      const s = getSantriById(p.santriId);
+      const j = k.jenis.find(x => x.id === p.jenisId);
+      const phone = waCleanPhone(s?.phone);
+      const waText = encodeURIComponent(`Assalamu'alaikum Wr. Wb. Bukti pembayaran ${j?.nama || ""} periode ${p.bulan} ${p.tahun} atas nama *${s?.nama || "-"}* sebesar *${fmtRp(p.nominal)}* (No. ${p.noKwitansi}) telah DITERIMA pada ${formatDateID(p.tanggal)}. Terima kasih — ${state.db.lembaga.nama}.`);
+      openModal({
+        title: `Kwitansi ${p.noKwitansi}`,
+        size: "max-w-md",
+        bodyHTML: `
+          <div class="border-2 border-navy-900 rounded-xl p-5 space-y-3 text-xs bg-slate-50/40">
+            <div class="text-center border-b border-slate-200 pb-2">
+              <div class="font-extrabold text-sm text-navy-900 uppercase">${esc(state.db.lembaga.nama)}</div>
+              <div class="text-[10px] text-slate-500">KWITANSI PEMBAYARAN RESMI</div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between"><span class="text-slate-500">No. Kwitansi</span><span class="font-mono font-bold">${esc(p.noKwitansi)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Tanggal</span><span>${formatDateID(p.tanggal)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Nama Santri</span><span class="font-bold text-navy-900">${esc(s?.nama || "-")}</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">NIS / Unit</span><span>${esc(s?.nis || "-")} / ${esc(s?.unit || "-")}</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Pembayaran</span><span>${esc(j?.nama || "-")} (${esc(p.bulan)} ${esc(p.tahun)})</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Metode</span><span>${esc(p.metode)}</span></div>
+              <div class="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-emerald-700"><span>TOTAL</span><span>${fmtRp(p.nominal)}</span></div>
+            </div>
+          </div>`,
+        footerHTML: `
+          ${phone ? `<a href="https://wa.me/${phone}?text=${waText}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Kirim WA Wali</a>` : ""}
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Cetak</button>
+          <button onclick="window.__app.closeModal()" class="px-3.5 py-2 rounded-lg border text-xs">Tutup</button>`
+      });
+    });
+  }
+
+  function renderKeuanganTunggakan(mc) {
+    const k = state.db.keuangan;
+    const now = new Date();
+    const selJenisId = state.filters.tgJenis || k.jenis[0]?.id || "";
+    const selBulan = state.filters.tgBulan || BULAN_LIST[now.getMonth()];
+    const selTahun = state.filters.tgTahun || String(now.getFullYear());
+    const selJenis = k.jenis.find(j => j.id === selJenisId);
+
+    const targetSantri = state.db.santri.filter(s => s.status === "Aktif" && (!selJenis || selJenis.unit === "Semua" || s.unit === selJenis.unit));
+    const unpaid = targetSantri.filter(s => !k.pembayaran.some(p => p.santriId === s.id && p.jenisId === selJenisId && p.bulan === selBulan && String(p.tahun) === String(selTahun)));
+    const totalTunggakan = unpaid.length * Number(selJenis?.nominal || 0);
+
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="tg-jenis" class="px-3 py-2 rounded-xl border border-slate-300 font-semibold">
+              ${k.jenis.map(j => `<option value="${j.id}" ${j.id===selJenisId?"selected":""}>${esc(j.nama)} (${esc(j.unit)} — ${fmtRp(j.nominal)})</option>`).join("")}
+            </select>
+            <select id="tg-bulan" class="px-3 py-2 rounded-xl border border-slate-300">${BULAN_LIST.map(b => `<option ${b===selBulan?"selected":""}>${b}</option>`).join("")}</select>
+            <input id="tg-tahun" type="text" value="${esc(selTahun)}" class="px-3 py-2 rounded-xl border border-slate-300 w-20" />
+          </div>
+          <div class="text-xs px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold">
+            ${unpaid.length} belum lunas • Total ${fmtRp(totalTunggakan)}
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">NIS</th><th class="py-2 px-3">Nama Santri</th><th class="py-2 px-3">Unit</th><th class="py-2 px-3">Wali</th><th class="py-2 px-3 text-right">Tagihan</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${unpaid.map(s => {
+                const phone = waCleanPhone(s.phone);
+                const msg = encodeURIComponent(`Assalamu'alaikum Wr. Wb. Yth. Wali Santri ${s.nama}. Mengingatkan tagihan *${selJenis?.nama || ""}* periode ${selBulan} ${selTahun} sebesar *${fmtRp(selJenis?.nominal || 0)}*. Terima kasih — ${state.db.lembaga.nama}.`);
+                return `
+                  <tr>
+                    <td class="py-2.5 px-3 font-mono">${esc(s.nis)}</td>
+                    <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(s.nama)}</td>
+                    <td class="py-2.5 px-3">${esc(s.unit)}</td>
+                    <td class="py-2.5 px-3">${esc(s.wali || "-")}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-rose-700">${fmtRp(selJenis?.nominal || 0)}</td>
+                    <td class="py-2.5 px-3 text-right">
+                      ${phone ? `<a href="https://wa.me/${phone}?text=${msg}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">WA Tagihan</a>` : `<span class="text-slate-400">No. HP kosong</span>`}
+                    </td>
+                  </tr>`;
+              }).join("") || `<tr><td colspan="6" class="text-center py-8 text-emerald-700 font-semibold">Alhamdulillah, seluruh santri sudah lunas untuk periode ini!</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    mc.querySelector("#tg-jenis").onchange = (e) => { state.filters.tgJenis = e.target.value; renderKeuanganTunggakan(mc); };
+    mc.querySelector("#tg-bulan").onchange = (e) => { state.filters.tgBulan = e.target.value; renderKeuanganTunggakan(mc); };
+    mc.querySelector("#tg-tahun").onchange = (e) => { state.filters.tgTahun = e.target.value; renderKeuanganTunggakan(mc); };
+  }
+
+  function renderKeuanganKas(mc) {
+    const k = state.db.keuangan;
+    const rows = [...k.kas].sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || ""));
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Buku Kas Masuk &amp; Keluar</h3><p class="text-xs text-slate-500">Operasional, honor ustadz/guru, infaq, dan biaya lainnya lintas unit.</p></div>
+          <button id="btn-add-kas" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Catat Kas</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Tanggal</th><th class="py-2 px-3">Tipe</th><th class="py-2 px-3">Unit</th><th class="py-2 px-3">Kategori</th><th class="py-2 px-3">Keterangan</th><th class="py-2 px-3 text-right">Nominal</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => `
+                <tr>
+                  <td class="py-2.5 px-3">${formatDateID(r.tanggal)}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.tipe==="masuk"?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}">${r.tipe==="masuk"?"MASUK":"KELUAR"}</span></td>
+                  <td class="py-2.5 px-3">${esc(r.unit)}</td>
+                  <td class="py-2.5 px-3 font-semibold">${esc(r.kategori)}</td>
+                  <td class="py-2.5 px-3">${esc(r.keterangan)}</td>
+                  <td class="py-2.5 px-3 text-right font-bold ${r.tipe==="masuk"?"text-emerald-700":"text-rose-700"}">${fmtRp(r.nominal)}</td>
+                  <td class="py-2.5 px-3 text-right"><button data-del-kas="${r.id}" class="text-rose-600 hover:underline">Hapus</button></td>
+                </tr>`).join("") || `<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada catatan kas.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-kas").onclick = () => openModal({
+      title: "Catat Kas Masuk / Keluar",
+      size: "max-w-md",
+      bodyHTML: `<form id="m-kas-form" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[11px] font-semibold mb-1">Tipe</label><select name="tipe" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option value="masuk">Kas Masuk</option><option value="keluar">Kas Keluar</option></select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Unit</label><select name="unit" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>Semua</option><option>MDT</option><option>TPQ</option><option>Pondok</option></select></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          ${inputField("Tanggal *", "tanggal", todayISO(), "date")}
+          ${inputField("Nominal (Rp) *", "nominal", "", "number")}
+        </div>
+        ${inputField("Kategori (cth: Honor Guru, Listrik, Donasi) *", "kategori", "")}
+        ${inputField("Keterangan", "keterangan", "")}
+      </form>`,
+      footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-kas-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+      onBind: (dlg) => dlg.querySelector("#m-kas-save").onclick = () => {
+        const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-kas-form")).entries());
+        const nom = Number(obj.nominal || 0);
+        if (!obj.kategori.trim() || nom <= 0) return toast("Kategori & nominal wajib diisi", "error");
+        k.kas.push({ id: uid("kas"), tanggal: obj.tanggal || todayISO(), tipe: obj.tipe, unit: obj.unit, kategori: obj.kategori.trim(), nominal: nom, keterangan: obj.keterangan.trim() });
+        saveDB("Catatan kas disimpan");
+        closeModal();
+        renderKeuanganKas(mc);
+      }
+    });
+    mc.querySelectorAll("[data-del-kas]").forEach(b => b.onclick = () => {
+      k.kas = k.kas.filter(x => x.id !== b.dataset.delKas);
+      saveDB("Catatan kas dihapus");
+      renderKeuanganKas(mc);
+    });
+  }
+
+  function renderKeuanganPosBiaya(mc) {
+    const k = state.db.keuangan;
+    const openPosModal = (existing = null) => {
+      const j = existing || { nama: "", unit: "MDT", nominal: 50000, periode: "Bulanan" };
+      openModal({
+        title: existing ? "Edit Pos Biaya" : "Tambah Pos Biaya",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-pos-form" class="space-y-3 text-xs">
+          ${inputField("Nama Pos Biaya *", "nama", j.nama)}
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[11px] font-semibold mb-1">Unit</label><select name="unit" class="w-full px-3 py-2 rounded-lg border border-slate-300">${["Semua","MDT","TPQ","Pondok"].map(u => `<option ${j.unit===u?"selected":""}>${u}</option>`).join("")}</select></div>
+            <div><label class="block text-[11px] font-semibold mb-1">Periode</label><select name="periode" class="w-full px-3 py-2 rounded-lg border border-slate-300">${["Bulanan","Semester","Tahunan","Sekali"].map(p => `<option ${j.periode===p?"selected":""}>${p}</option>`).join("")}</select></div>
+          </div>
+          ${inputField("Nominal Default (Rp) *", "nominal", String(j.nominal), "number")}
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-pos-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-pos-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-pos-form")).entries());
+          const nom = Number(obj.nominal || 0);
+          if (!obj.nama.trim() || nom <= 0) return toast("Lengkapi nama dan nominal", "error");
+          if (existing) Object.assign(existing, { nama: obj.nama.trim(), unit: obj.unit, periode: obj.periode, nominal: nom });
+          else k.jenis.push({ id: uid("jb"), nama: obj.nama.trim(), unit: obj.unit, periode: obj.periode, nominal: nom });
+          saveDB(existing ? "Pos biaya diperbarui" : "Pos biaya ditambahkan");
+          closeModal();
+          renderKeuanganPosBiaya(mc);
+        }
+      });
+    };
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-navy-900">Pos Biaya / Tarif SPP &amp; Infaq</h3>
+          <button id="btn-add-pos" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Tambah Pos Biaya</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${k.jenis.map(j => `
+            <div class="rounded-2xl border border-slate-200 p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-navy-900 text-gold-300">${esc(j.unit)}</span>
+                <span class="text-[11px] text-slate-500">${esc(j.periode)}</span>
+              </div>
+              <div class="text-sm font-bold text-navy-900">${esc(j.nama)}</div>
+              <div class="text-base font-extrabold text-emerald-700">${fmtRp(j.nominal)}</div>
+              <div class="flex justify-end gap-3 pt-1 text-xs">
+                <button data-edit-pos="${j.id}" class="text-navy-800 font-semibold hover:underline">Edit</button>
+                <button data-del-pos="${j.id}" class="text-rose-600 hover:underline">Hapus</button>
+              </div>
+            </div>`).join("")}
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-pos").onclick = () => openPosModal();
+    mc.querySelectorAll("[data-edit-pos]").forEach(b => b.onclick = () => openPosModal(k.jenis.find(x => x.id === b.dataset.editPos)));
+    mc.querySelectorAll("[data-del-pos]").forEach(b => b.onclick = () => {
+      k.jenis = k.jenis.filter(x => x.id !== b.dataset.delPos);
+      saveDB("Pos biaya dihapus");
+      renderKeuanganPosBiaya(mc);
+    });
+  }
+
+  /* =====================================================================
+     13C. KESANTRIAN & ASRAMA (KAMAR, PERIZINAN, POIN, KESEHATAN/UKP)
+  ===================================================================== */
+  function renderKesantrianPage(mc, sub) {
+    ensureSimadinDefaults();
+    if (sub === "perizinan") return renderKesantrianPerizinan(mc);
+    if (sub === "poin") return renderKesantrianPoin(mc);
+    if (sub === "kesehatan") return renderKesantrianKesehatan(mc);
+    return renderKesantrianAsrama(mc);
+  }
+
+  function renderKesantrianAsrama(mc) {
+    const ks = state.db.kesantrian;
+    const openKamarModal = (existing = null) => {
+      const km = existing || { nama: "", gedung: "", kapasitas: 12, musyrif: "", unit: "Pondok" };
+      openModal({
+        title: existing ? "Edit Kamar Asrama" : "Tambah Kamar Asrama",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-km-form" class="space-y-3 text-xs">
+          ${inputField("Nama Kamar *", "nama", km.nama)}
+          <div class="grid grid-cols-2 gap-2">
+            ${inputField("Gedung / Blok", "gedung", km.gedung)}
+            ${inputField("Kapasitas", "kapasitas", String(km.kapasitas), "number")}
+          </div>
+          ${inputField("Musyrif / Wali Kamar", "musyrif", km.musyrif)}
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-km-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-km-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-km-form")).entries());
+          if (!obj.nama.trim()) return toast("Nama kamar wajib diisi", "error");
+          const payload = { nama: obj.nama.trim(), gedung: obj.gedung.trim(), kapasitas: Number(obj.kapasitas) || 12, musyrif: obj.musyrif.trim(), unit: "Pondok" };
+          if (existing) Object.assign(existing, payload);
+          else ks.kamar.push({ id: uid("km"), ...payload });
+          saveDB(existing ? "Data kamar diperbarui" : "Kamar asrama ditambahkan");
+          closeModal();
+          renderKesantrianAsrama(mc);
+        }
+      });
+    };
+
+    mc.innerHTML = `
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-sm font-bold text-navy-900">Data Kamar Asrama &amp; Penghuni</h3><p class="text-xs text-slate-500">Atur penempatan santri mukim &amp; kapasitas tiap kamar.</p></div>
+            <div class="flex gap-2">
+              <button id="btn-assign-km" class="px-3.5 py-2 rounded-xl border border-navy-900 text-navy-900 text-xs font-semibold">Tempatkan Santri</button>
+              <button id="btn-add-km" class="px-3.5 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Tambah Kamar</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${ks.kamar.map(km => {
+              const penghuni = state.db.santri.filter(s => ks.penempatan[s.id] === km.id);
+              return `
+                <div class="rounded-2xl border border-slate-200 p-4 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <div class="font-bold text-sm text-navy-900">${esc(km.nama)}</div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${penghuni.length >= km.kapasitas ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}">${penghuni.length}/${km.kapasitas}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500">${esc(km.gedung || "-")} • Musyrif: ${esc(km.musyrif || "-")}</div>
+                  <div class="pt-1 space-y-1 max-h-36 overflow-y-auto">
+                    ${penghuni.map(s => `
+                      <div class="flex items-center justify-between text-xs bg-slate-50 px-2.5 py-1 rounded-lg">
+                        <span class="truncate">${esc(s.nama)}</span>
+                        <button data-unassign="${s.id}" class="text-rose-500 text-[10px] ml-2 hover:underline">Lepas</button>
+                      </div>`).join("") || `<div class="text-[11px] text-slate-400 italic">Belum ada penghuni</div>`}
+                  </div>
+                  <div class="flex justify-end gap-3 pt-2 border-t border-slate-100 text-xs">
+                    <button data-edit-km="${km.id}" class="text-navy-800 font-semibold hover:underline">Edit</button>
+                    <button data-del-km="${km.id}" class="text-rose-600 hover:underline">Hapus</button>
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>
+        </div>
+      </div>`;
+
+    mc.querySelector("#btn-add-km").onclick = () => openKamarModal();
+    mc.querySelectorAll("[data-edit-km]").forEach(b => b.onclick = () => openKamarModal(ks.kamar.find(x => x.id === b.dataset.editKm)));
+    mc.querySelectorAll("[data-del-km]").forEach(b => b.onclick = () => {
+      const id = b.dataset.delKm;
+      ks.kamar = ks.kamar.filter(x => x.id !== id);
+      Object.keys(ks.penempatan).forEach(sid => { if (ks.penempatan[sid] === id) delete ks.penempatan[sid]; });
+      saveDB("Kamar asrama dihapus");
+      renderKesantrianAsrama(mc);
+    });
+    mc.querySelectorAll("[data-unassign]").forEach(b => b.onclick = () => {
+      delete ks.penempatan[b.dataset.unassign];
+      saveDB("Santri dilepas dari kamar");
+      renderKesantrianAsrama(mc);
+    });
+    mc.querySelector("#btn-assign-km").onclick = () => {
+      if (!ks.kamar.length || !state.db.santri.length) return toast("Pastikan data kamar dan santri sudah ada", "error");
+      openModal({
+        title: "Tempatkan Santri ke Kamar",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-asgn-form" class="space-y-3 text-xs">
+          <div><label class="block text-[11px] font-semibold mb-1">Santri</label><select name="santriId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.santri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)}</option>`).join("")}</select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Kamar Asrama</label><select name="kamarId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${ks.kamar.map(km => `<option value="${km.id}">${esc(km.nama)} (${esc(km.gedung)})</option>`).join("")}</select></div>
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-asgn-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-asgn-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-asgn-form")).entries());
+          ks.penempatan[obj.santriId] = obj.kamarId;
+          saveDB("Penempatan kamar diperbarui");
+          closeModal();
+          renderKesantrianAsrama(mc);
+        }
+      });
+    };
+  }
+
+  function renderKesantrianPerizinan(mc) {
+    const ks = state.db.kesantrian;
+    const today = todayISO();
+    const rows = [...ks.perizinan].sort((a, b) => (b.tglKeluar || "").localeCompare(a.tglKeluar || ""));
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Perizinan Keluar &amp; Pulang Santri</h3><p class="text-xs text-slate-500">Pantau status izin aktif dan keterlambatan kembali ke pondok.</p></div>
+          <button id="btn-add-izin" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Catat Izin</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Santri</th><th class="py-2 px-3">Jenis</th><th class="py-2 px-3">Keluar</th><th class="py-2 px-3">Rencana Kembali</th><th class="py-2 px-3">Tujuan</th><th class="py-2 px-3">Status</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => {
+                const s = getSantriById(r.santriId);
+                const isLate = r.status === "Izin" && r.tglKembali && r.tglKembali < today;
+                const badge = r.status === "Kembali" ? "bg-emerald-50 text-emerald-700" : isLate ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700";
+                const label = r.status === "Kembali" ? "Kembali" : isLate ? "Terlambat" : "Sedang Izin";
+                const phone = waCleanPhone(s?.phone);
+                const msg = encodeURIComponent(`Assalamu'alaikum Wr. Wb. Pemberitahuan izin santri *${s?.nama || "-"}* (${r.jenis}) keluar ${formatDateID(r.tglKeluar)} dan dijadwalkan kembali ${formatDateID(r.tglKembali)}. Tujuan: ${r.tujuan}. Terima kasih — ${state.db.lembaga.nama}.`);
+                return `
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(s?.nama || "-")}</td>
+                    <td class="py-2.5 px-3">${esc(r.jenis)}</td>
+                    <td class="py-2.5 px-3">${formatDateID(r.tglKeluar)}</td>
+                    <td class="py-2.5 px-3">${formatDateID(r.tglKembali)}</td>
+                    <td class="py-2.5 px-3">${esc(r.tujuan || "-")}</td>
+                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badge}">${label}</span></td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                      ${r.status !== "Kembali" ? `<button data-izin-done="${r.id}" class="text-emerald-700 font-semibold hover:underline">Sudah Kembali</button>` : ""}
+                      ${phone ? `<a href="https://wa.me/${phone}?text=${msg}" target="_blank" rel="noopener" class="text-navy-800 hover:underline">WA</a>` : ""}
+                      <button data-del-izin="${r.id}" class="text-rose-600 hover:underline">Hapus</button>
+                    </td>
+                  </tr>`;
+              }).join("") || `<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada catatan perizinan.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-izin").onclick = () => openModal({
+      title: "Catat Izin Santri",
+      size: "max-w-md",
+      bodyHTML: `<form id="m-izin-form" class="space-y-3 text-xs">
+        <div><label class="block text-[11px] font-semibold mb-1">Santri *</label><select name="santriId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.santri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)}</option>`).join("")}</select></div>
+        <div><label class="block text-[11px] font-semibold mb-1">Jenis Izin</label><select name="jenis" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>Pulang</option><option>Keluar Sementara</option><option>Berobat</option></select></div>
+        <div class="grid grid-cols-2 gap-2">
+          ${inputField("Tgl Keluar *", "tglKeluar", today, "date")}
+          ${inputField("Rencana Kembali *", "tglKembali", today, "date")}
+        </div>
+        ${inputField("Tujuan / Keperluan *", "tujuan", "")}
+        ${inputField("Penjemput / Wali", "penjemput", "")}
+      </form>`,
+      footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-izin-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan Izin</button>`,
+      onBind: (dlg) => dlg.querySelector("#m-izin-save").onclick = () => {
+        const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-izin-form")).entries());
+        if (!obj.tujuan.trim()) return toast("Tujuan wajib diisi", "error");
+        ks.perizinan.push({ id: uid("iz"), ...obj, status: "Izin" });
+        saveDB("Izin santri dicatat");
+        closeModal();
+        renderKesantrianPerizinan(mc);
+      }
+    });
+    mc.querySelectorAll("[data-izin-done]").forEach(b => b.onclick = () => {
+      const r = ks.perizinan.find(x => x.id === b.dataset.izinDone);
+      if (r) { r.status = "Kembali"; saveDB("Status diperbarui: sudah kembali"); renderKesantrianPerizinan(mc); }
+    });
+    mc.querySelectorAll("[data-del-izin]").forEach(b => b.onclick = () => {
+      ks.perizinan = ks.perizinan.filter(x => x.id !== b.dataset.delIzin);
+      saveDB("Data izin dihapus");
+      renderKesantrianPerizinan(mc);
+    });
+  }
+
+  function renderKesantrianPoin(mc) {
+    const ks = state.db.kesantrian;
+    const rows = [...ks.poin].sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || ""));
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Buku Poin Prestasi &amp; Pelanggaran</h3><p class="text-xs text-slate-500">Acuan kedisiplinan dan pembinaan akhlak lintas unit.</p></div>
+          <button id="btn-add-poin" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Catat Poin</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Tanggal</th><th class="py-2 px-3">Santri</th><th class="py-2 px-3">Tipe</th><th class="py-2 px-3">Deskripsi</th><th class="py-2 px-3 text-center">Poin</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => {
+                const s = getSantriById(r.santriId);
+                return `
+                  <tr>
+                    <td class="py-2.5 px-3">${formatDateID(r.tanggal)}</td>
+                    <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(s?.nama || "-")}</td>
+                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.tipe==="prestasi"?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}">${r.tipe==="prestasi"?"PRESTASI":"PELANGGARAN"}</span></td>
+                    <td class="py-2.5 px-3">${esc(r.deskripsi)}</td>
+                    <td class="py-2.5 px-3 text-center font-extrabold ${r.tipe==="prestasi"?"text-emerald-700":"text-rose-700"}">${r.tipe==="prestasi"?"+":"-"}${esc(r.poin)}</td>
+                    <td class="py-2.5 px-3 text-right"><button data-del-poin="${r.id}" class="text-rose-600 hover:underline">Hapus</button></td>
+                  </tr>`;
+              }).join("") || `<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada catatan poin prestasi/pelanggaran.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-poin").onclick = () => openModal({
+      title: "Catat Poin Santri",
+      size: "max-w-md",
+      bodyHTML: `<form id="m-poin-form" class="space-y-3 text-xs">
+        <div><label class="block text-[11px] font-semibold mb-1">Santri *</label><select name="santriId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.santri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)}</option>`).join("")}</select></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[11px] font-semibold mb-1">Tipe</label><select name="tipe" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option value="prestasi">Prestasi (+)</option><option value="pelanggaran">Pelanggaran (-)</option></select></div>
+          ${inputField("Poin *", "poin", "10", "number")}
+        </div>
+        ${inputField("Tanggal *", "tanggal", todayISO(), "date")}
+        ${inputField("Deskripsi *", "deskripsi", "")}
+      </form>`,
+      footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-poin-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+      onBind: (dlg) => dlg.querySelector("#m-poin-save").onclick = () => {
+        const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-poin-form")).entries());
+        if (!obj.deskripsi.trim()) return toast("Deskripsi wajib diisi", "error");
+        ks.poin.push({ id: uid("pn"), tanggal: obj.tanggal || todayISO(), santriId: obj.santriId, tipe: obj.tipe, poin: Math.abs(Number(obj.poin) || 5), deskripsi: obj.deskripsi.trim() });
+        saveDB("Catatan poin disimpan");
+        closeModal();
+        renderKesantrianPoin(mc);
+      }
+    });
+    mc.querySelectorAll("[data-del-poin]").forEach(b => b.onclick = () => {
+      ks.poin = ks.poin.filter(x => x.id !== b.dataset.delPoin);
+      saveDB("Catatan poin dihapus");
+      renderKesantrianPoin(mc);
+    });
+  }
+
+  function renderKesantrianKesehatan(mc) {
+    const ks = state.db.kesantrian;
+    const rows = [...ks.kesehatan].sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || ""));
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Catatan Kesehatan / UKP Santri</h3><p class="text-xs text-slate-500">Rekam keluhan, penanganan/obat, dan status kesembuhan.</p></div>
+          <button id="btn-add-kes" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Catat Kesehatan</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Tanggal</th><th class="py-2 px-3">Santri</th><th class="py-2 px-3">Keluhan</th><th class="py-2 px-3">Penanganan / Obat</th><th class="py-2 px-3">Status</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => {
+                const s = getSantriById(r.santriId);
+                const phone = waCleanPhone(s?.phone);
+                const msg = encodeURIComponent(`Assalamu'alaikum Wr. Wb. Informasi kesehatan ananda *${s?.nama || "-"}* pada ${formatDateID(r.tanggal)}: keluhan "${r.keluhan}", penanganan "${r.tindakan || "-"}", status saat ini: ${r.status}. — ${state.db.lembaga.nama}.`);
+                return `
+                  <tr>
+                    <td class="py-2.5 px-3">${formatDateID(r.tanggal)}</td>
+                    <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(s?.nama || "-")}</td>
+                    <td class="py-2.5 px-3">${esc(r.keluhan)}</td>
+                    <td class="py-2.5 px-3">${esc(r.tindakan || "-")}</td>
+                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status==="Sembuh"?"bg-emerald-50 text-emerald-700":r.status==="Rujuk"?"bg-rose-50 text-rose-700":"bg-amber-50 text-amber-700"}">${esc(r.status)}</span></td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                      ${r.status !== "Sembuh" ? `<button data-kes-ok="${r.id}" class="text-emerald-700 font-semibold hover:underline">Sembuh</button>` : ""}
+                      ${phone ? `<a href="https://wa.me/${phone}?text=${msg}" target="_blank" rel="noopener" class="text-navy-800 hover:underline">WA</a>` : ""}
+                      <button data-del-kes="${r.id}" class="text-rose-600 hover:underline">Hapus</button>
+                    </td>
+                  </tr>`;
+              }).join("") || `<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada catatan kesehatan.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-kes").onclick = () => openModal({
+      title: "Catat Kesehatan / UKP",
+      size: "max-w-md",
+      bodyHTML: `<form id="m-kes-form" class="space-y-3 text-xs">
+        <div><label class="block text-[11px] font-semibold mb-1">Santri *</label><select name="santriId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.santri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)}</option>`).join("")}</select></div>
+        <div class="grid grid-cols-2 gap-2">
+          ${inputField("Tanggal *", "tanggal", todayISO(), "date")}
+          <div><label class="block text-[11px] font-semibold mb-1">Status</label><select name="status" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>Rawat UKP</option><option>Rawat Jalan</option><option>Rujuk</option><option>Sembuh</option></select></div>
+        </div>
+        ${inputField("Keluhan *", "keluhan", "")}
+        ${inputField("Penanganan / Obat", "tindakan", "")}
+      </form>`,
+      footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-kes-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+      onBind: (dlg) => dlg.querySelector("#m-kes-save").onclick = () => {
+        const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-kes-form")).entries());
+        if (!obj.keluhan.trim()) return toast("Keluhan wajib diisi", "error");
+        ks.kesehatan.push({ id: uid("ks"), ...obj });
+        saveDB("Catatan kesehatan disimpan");
+        closeModal();
+        renderKesantrianKesehatan(mc);
+      }
+    });
+    mc.querySelectorAll("[data-kes-ok]").forEach(b => b.onclick = () => {
+      const r = ks.kesehatan.find(x => x.id === b.dataset.kesOk);
+      if (r) { r.status = "Sembuh"; saveDB("Status diperbarui: sembuh"); renderKesantrianKesehatan(mc); }
+    });
+    mc.querySelectorAll("[data-del-kes]").forEach(b => b.onclick = () => {
+      ks.kesehatan = ks.kesehatan.filter(x => x.id !== b.dataset.delKes);
+      saveDB("Catatan kesehatan dihapus");
+      renderKesantrianKesehatan(mc);
+    });
+  }
+
+
+  /* =====================================================================
+     13D. JADWAL & KBM (JADWAL, JURNAL MENGAJAR, KALENDER)
+  ===================================================================== */
+  const HARI_LIST = ["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Ahad"];
+
+  function renderJadwalKbmPage(mc, sub) {
+    ensureSimadinDefaults();
+    if (sub === "jurnal") return renderJurnalMengajar(mc);
+    if (sub === "kalender") return renderKalenderPendidikan(mc);
+    return renderJadwalPelajaran(mc);
+  }
+
+  function renderJadwalPelajaran(mc) {
+    const jk = state.db.jadwalKbm;
+    const fHari = state.filters.jdHari || "";
+    const fKelas = state.filters.jdKelas || "";
+    const rows = jk.jadwal.filter(r => (!fHari || r.hari === fHari) && (!fKelas || r.kelasId === fKelas))
+      .sort((a, b) => HARI_LIST.indexOf(a.hari) - HARI_LIST.indexOf(b.hari) || (a.jamMulai || "").localeCompare(b.jamMulai || ""));
+
+    const openJadwalModal = (existing = null) => {
+      const r = existing || { unit: "MDT", kelasId: state.db.kelas[0]?.id || "", mapelId: state.db.mapel[0]?.id || "", guruId: state.db.guru[0]?.id || "", hari: "Senin", jamMulai: "07:30", jamSelesai: "08:30", ruang: "" };
+      openModal({
+        title: existing ? "Edit Jadwal" : "Tambah Jadwal Pelajaran / Halaqah",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-jd-form" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[11px] font-semibold mb-1">Hari</label><select name="hari" class="w-full px-3 py-2 rounded-lg border border-slate-300">${HARI_LIST.map(h => `<option ${r.hari===h?"selected":""}>${h}</option>`).join("")}</select></div>
+            <div><label class="block text-[11px] font-semibold mb-1">Unit</label><select name="unit" class="w-full px-3 py-2 rounded-lg border border-slate-300">${["MDT","TPQ","Pondok"].map(u => `<option ${r.unit===u?"selected":""}>${u}</option>`).join("")}</select></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${inputField("Jam Mulai *", "jamMulai", r.jamMulai, "time")}
+            ${inputField("Jam Selesai *", "jamSelesai", r.jamSelesai, "time")}
+          </div>
+          <div><label class="block text-[11px] font-semibold mb-1">Kelas</label><select name="kelasId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.kelas.map(k => `<option value="${k.id}" ${r.kelasId===k.id?"selected":""}>${esc(k.nama)} (${esc(k.unit)})</option>`).join("")}</select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Mata Pelajaran / Halaqah</label><select name="mapelId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.mapel.map(m => `<option value="${m.id}" ${r.mapelId===m.id?"selected":""}>${esc(m.kode)} — ${esc(m.nama)}</option>`).join("")}</select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Ustadz / Guru</label><select name="guruId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.guru.map(g => `<option value="${g.id}" ${r.guruId===g.id?"selected":""}>${esc(g.nama)}</option>`).join("")}</select></div>
+          ${inputField("Ruang / Majelis", "ruang", r.ruang || "")}
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-jd-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-jd-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-jd-form")).entries());
+          if (!obj.jamMulai || !obj.jamSelesai) return toast("Jam mulai & selesai wajib diisi", "error");
+          const bentrok = jk.jadwal.find(x =>
+            (!existing || x.id !== existing.id) &&
+            x.hari === obj.hari &&
+            obj.jamMulai < x.jamSelesai && obj.jamSelesai > x.jamMulai &&
+            (x.guruId === obj.guruId || (obj.ruang.trim() && x.ruang === obj.ruang.trim()))
+          );
+          if (bentrok) {
+            return toast(`Bentrok jadwal dengan ${getKelasById(bentrok.kelasId)?.nama || "-"} (${bentrok.jamMulai}-${bentrok.jamSelesai})`, "warning");
+          }
+          const payload = { unit: obj.unit, kelasId: obj.kelasId, mapelId: obj.mapelId, guruId: obj.guruId, hari: obj.hari, jamMulai: obj.jamMulai, jamSelesai: obj.jamSelesai, ruang: obj.ruang.trim() };
+          if (existing) Object.assign(existing, payload);
+          else jk.jadwal.push({ id: uid("jd"), ...payload });
+          saveDB(existing ? "Jadwal diperbarui" : "Jadwal ditambahkan");
+          closeModal();
+          renderJadwalPelajaran(mc);
+        }
+      });
+    };
+
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="jd-hari" class="px-3 py-2 rounded-xl border border-slate-300"><option value="">Semua Hari</option>${HARI_LIST.map(h => `<option ${fHari===h?"selected":""}>${h}</option>`).join("")}</select>
+            <select id="jd-kelas" class="px-3 py-2 rounded-xl border border-slate-300"><option value="">Semua Kelas</option>${state.db.kelas.map(k => `<option value="${k.id}" ${fKelas===k.id?"selected":""}>${esc(k.nama)}</option>`).join("")}</select>
+          </div>
+          <button id="btn-add-jd" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Tambah Jadwal</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Hari</th><th class="py-2 px-3">Jam</th><th class="py-2 px-3">Unit</th><th class="py-2 px-3">Kelas</th><th class="py-2 px-3">Mata Pelajaran</th><th class="py-2 px-3">Pengajar</th><th class="py-2 px-3">Ruang</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => `
+                <tr>
+                  <td class="py-2.5 px-3 font-bold text-navy-900">${esc(r.hari)}</td>
+                  <td class="py-2.5 px-3 font-mono">${esc(r.jamMulai)}–${esc(r.jamSelesai)}</td>
+                  <td class="py-2.5 px-3">${esc(r.unit)}</td>
+                  <td class="py-2.5 px-3 font-semibold">${esc(getKelasById(r.kelasId)?.nama || "-")}</td>
+                  <td class="py-2.5 px-3">${esc(getMapelById(r.mapelId)?.nama || "-")}</td>
+                  <td class="py-2.5 px-3">${esc(getGuruById(r.guruId)?.nama || "-")}</td>
+                  <td class="py-2.5 px-3">${esc(r.ruang || "-")}</td>
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                    <button data-edit-jd="${r.id}" class="text-navy-800 font-semibold hover:underline">Edit</button>
+                    <button data-del-jd="${r.id}" class="text-rose-600 hover:underline">Hapus</button>
+                  </td>
+                </tr>`).join("") || `<tr><td colspan="8" class="text-center py-8 text-slate-400">Belum ada jadwal tersusun.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#jd-hari").onchange = (e) => { state.filters.jdHari = e.target.value; renderJadwalPelajaran(mc); };
+    mc.querySelector("#jd-kelas").onchange = (e) => { state.filters.jdKelas = e.target.value; renderJadwalPelajaran(mc); };
+    mc.querySelector("#btn-add-jd").onclick = () => openJadwalModal();
+    mc.querySelectorAll("[data-edit-jd]").forEach(b => b.onclick = () => openJadwalModal(jk.jadwal.find(x => x.id === b.dataset.editJd)));
+    mc.querySelectorAll("[data-del-jd]").forEach(b => b.onclick = () => {
+      jk.jadwal = jk.jadwal.filter(x => x.id !== b.dataset.delJd);
+      saveDB("Jadwal dihapus");
+      renderJadwalPelajaran(mc);
+    });
+  }
+
+  function renderJurnalMengajar(mc) {
+    const jk = state.db.jadwalKbm;
+    const rows = [...jk.jurnal].sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || ""));
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Jurnal Mengajar &amp; Presensi Guru</h3><p class="text-xs text-slate-500">Catat kehadiran ustadz/guru dan materi yang diajarkan setiap pertemuan.</p></div>
+          <button id="btn-add-jrn" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Catat Jurnal</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Tanggal</th><th class="py-2 px-3">Guru</th><th class="py-2 px-3">Kelas</th><th class="py-2 px-3">Mapel</th><th class="py-2 px-3">Status</th><th class="py-2 px-3">Materi</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => `
+                <tr>
+                  <td class="py-2.5 px-3">${formatDateID(r.tanggal)}</td>
+                  <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(getGuruById(r.guruId)?.nama || "-")}</td>
+                  <td class="py-2.5 px-3">${esc(getKelasById(r.kelasId)?.nama || "-")}</td>
+                  <td class="py-2.5 px-3">${esc(getMapelById(r.mapelId)?.nama || "-")}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.statusGuru==="Hadir"?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-700"}">${esc(r.statusGuru)}</span></td>
+                  <td class="py-2.5 px-3">${esc(r.materi)}</td>
+                  <td class="py-2.5 px-3 text-right"><button data-del-jrn="${r.id}" class="text-rose-600 hover:underline">Hapus</button></td>
+                </tr>`).join("") || `<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada jurnal mengajar.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-jrn").onclick = () => openModal({
+      title: "Catat Jurnal Mengajar",
+      size: "max-w-md",
+      bodyHTML: `<form id="m-jrn-form" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          ${inputField("Tanggal *", "tanggal", todayISO(), "date")}
+          <div><label class="block text-[11px] font-semibold mb-1">Kehadiran Guru</label><select name="statusGuru" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Tugas Luar</option></select></div>
+        </div>
+        <div><label class="block text-[11px] font-semibold mb-1">Ustadz / Guru</label><select name="guruId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.guru.map(g => `<option value="${g.id}">${esc(g.nama)}</option>`).join("")}</select></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[11px] font-semibold mb-1">Kelas</label><select name="kelasId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.kelas.map(k => `<option value="${k.id}">${esc(k.nama)}</option>`).join("")}</select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Mapel</label><select name="mapelId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.mapel.map(m => `<option value="${m.id}">${esc(m.nama)}</option>`).join("")}</select></div>
+        </div>
+        <div><label class="block text-[11px] font-semibold mb-1">Materi / Bahasan *</label><textarea name="materi" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea></div>
+      </form>`,
+      footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-jrn-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+      onBind: (dlg) => dlg.querySelector("#m-jrn-save").onclick = () => {
+        const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-jrn-form")).entries());
+        if (!obj.materi.trim()) return toast("Materi wajib diisi", "error");
+        jk.jurnal.push({ id: uid("jrn"), ...obj, materi: obj.materi.trim() });
+        saveDB("Jurnal mengajar disimpan");
+        closeModal();
+        renderJurnalMengajar(mc);
+      }
+    });
+    mc.querySelectorAll("[data-del-jrn]").forEach(b => b.onclick = () => {
+      jk.jurnal = jk.jurnal.filter(x => x.id !== b.dataset.delJrn);
+      saveDB("Jurnal dihapus");
+      renderJurnalMengajar(mc);
+    });
+  }
+
+  function renderKalenderPendidikan(mc) {
+    const jk = state.db.jadwalKbm;
+    const rows = [...jk.kalender].sort((a, b) => (a.tanggalMulai || "").localeCompare(b.tanggalMulai || ""));
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Kalender Pendidikan &amp; Agenda Lembaga</h3><p class="text-xs text-slate-500">Ujian, libur semester, pembagian rapor, dan kegiatan lintas unit.</p></div>
+          <button id="btn-add-kal" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Tambah Agenda</button>
+        </div>
+        <div class="space-y-2.5">
+          ${rows.map(r => `
+            <div class="rounded-xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-navy-900 text-gold-300">${esc(r.kategori)}</span>
+                  <span class="text-[11px] text-slate-500">${esc(r.unit)} • ${formatDateID(r.tanggalMulai)}${r.tanggalSelesai && r.tanggalSelesai !== r.tanggalMulai ? ` s.d. ${formatDateID(r.tanggalSelesai)}` : ""}</span>
+                </div>
+                <div class="text-sm font-bold text-navy-900 mt-1">${esc(r.judul)}</div>
+                ${r.keterangan ? `<div class="text-xs text-slate-600">${esc(r.keterangan)}</div>` : ""}
+              </div>
+              <button data-del-kal="${r.id}" class="text-xs text-rose-600 hover:underline">Hapus</button>
+            </div>`).join("") || `<div class="text-center py-8 text-slate-400 text-xs">Belum ada agenda kalender.</div>`}
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-kal").onclick = () => openModal({
+      title: "Tambah Agenda Kalender",
+      size: "max-w-md",
+      bodyHTML: `<form id="m-kal-form" class="space-y-3 text-xs">
+        ${inputField("Judul Agenda *", "judul", "")}
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[11px] font-semibold mb-1">Kategori</label><select name="kategori" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>Kegiatan</option><option>Ujian</option><option>Libur</option><option>KBM</option></select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Unit</label><select name="unit" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>Semua</option><option>MDT</option><option>TPQ</option><option>Pondok</option></select></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          ${inputField("Tgl Mulai *", "tanggalMulai", todayISO(), "date")}
+          ${inputField("Tgl Selesai", "tanggalSelesai", todayISO(), "date")}
+        </div>
+        ${inputField("Keterangan", "keterangan", "")}
+      </form>`,
+      footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-kal-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+      onBind: (dlg) => dlg.querySelector("#m-kal-save").onclick = () => {
+        const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-kal-form")).entries());
+        if (!obj.judul.trim()) return toast("Judul agenda wajib diisi", "error");
+        jk.kalender.push({ id: uid("kal"), ...obj, judul: obj.judul.trim(), keterangan: obj.keterangan.trim() });
+        saveDB("Agenda kalender ditambahkan");
+        closeModal();
+        renderKalenderPendidikan(mc);
+      }
+    });
+    mc.querySelectorAll("[data-del-kal]").forEach(b => b.onclick = () => {
+      jk.kalender = jk.kalender.filter(x => x.id !== b.dataset.delKal);
+      saveDB("Agenda dihapus");
+      renderKalenderPendidikan(mc);
+    });
+  }
+
+  /* =====================================================================
+     13E. PPDB / PSB & ALUMNI / MUTASI
+  ===================================================================== */
+  function renderPsbAlumniPage(mc, sub) {
+    ensureSimadinDefaults();
+    if (sub === "alumni") return renderAlumniMutasi(mc);
+    return renderPsbPendaftar(mc);
+  }
+
+  function renderPsbPendaftar(mc) {
+    const pa = state.db.psbAlumni;
+    const rows = [...pa.pendaftar].sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || ""));
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Pendaftaran Santri Baru (PPDB / PSB)</h3><p class="text-xs text-slate-500">Catat pendaftar, hasil seleksi penempatan, dan konversi otomatis ke Data Santri.</p></div>
+          <button id="btn-add-psb" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Daftar Baru</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">No. Daftar</th><th class="py-2 px-3">Nama Calon</th><th class="py-2 px-3">Unit</th><th class="py-2 px-3">Wali / HP</th><th class="py-2 px-3">Hasil Seleksi</th><th class="py-2 px-3">Status</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => `
+                <tr>
+                  <td class="py-2.5 px-3 font-mono font-bold text-navy-900">${esc(r.noDaftar)}</td>
+                  <td class="py-2.5 px-3 font-semibold">${esc(r.nama)}</td>
+                  <td class="py-2.5 px-3">${esc(r.unit)}</td>
+                  <td class="py-2.5 px-3">${esc(r.wali || "-")} ${r.phone ? `<div class="text-[10px] text-slate-500">${esc(r.phone)}</div>` : ""}</td>
+                  <td class="py-2.5 px-3">${esc(r.hasilSeleksi || "-")}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status==="Terdaftar"||r.status==="Diterima"?"bg-emerald-50 text-emerald-700":r.status==="Ditolak"?"bg-rose-50 text-rose-700":"bg-amber-50 text-amber-700"}">${esc(r.status)}</span></td>
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                    ${r.status !== "Terdaftar" ? `<button data-psb-accept="${r.id}" class="text-emerald-700 font-semibold hover:underline">Terima → Santri</button>` : ""}
+                    <button data-del-psb="${r.id}" class="text-rose-600 hover:underline">Hapus</button>
+                  </td>
+                </tr>`).join("") || `<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada pendaftar baru.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-psb").onclick = () => openModal({
+      title: "Tambah Pendaftar Santri Baru",
+      size: "max-w-md",
+      bodyHTML: `<form id="m-psb-form" class="space-y-3 text-xs">
+        ${inputField("Nama Lengkap *", "nama", "")}
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[11px] font-semibold mb-1">Jenis Kelamin</label><select name="jk" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Unit Tujuan</label><select name="unit" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>MDT</option><option>TPQ</option><option>Pondok</option></select></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          ${inputField("Tempat Lahir", "tempatLahir", "")}
+          ${inputField("Tanggal Lahir", "tanggalLahir", "", "date")}
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          ${inputField("Nama Wali *", "wali", "")}
+          ${inputField("No. HP / WA", "phone", "")}
+        </div>
+        ${inputField("Alamat", "alamat", "")}
+        ${inputField("Catatan / Hasil Seleksi (cth: Iqra 3)", "hasilSeleksi", "")}
+      </form>`,
+      footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-psb-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+      onBind: (dlg) => dlg.querySelector("#m-psb-save").onclick = () => {
+        const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-psb-form")).entries());
+        if (!obj.nama.trim()) return toast("Nama pendaftar wajib diisi", "error");
+        const yr = String(new Date().getFullYear());
+        const seq = String(pa.pendaftar.length + 1).padStart(3, "0");
+        pa.pendaftar.push({ id: uid("psb"), noDaftar: `PSB-${yr}-${seq}`, tanggal: todayISO(), ...obj, nama: obj.nama.trim(), status: "Baru", santriId: "" });
+        saveDB("Pendaftar baru disimpan");
+        closeModal();
+        renderPsbPendaftar(mc);
+      }
+    });
+    mc.querySelectorAll("[data-psb-accept]").forEach(b => b.onclick = () => {
+      const p = pa.pendaftar.find(x => x.id === b.dataset.psbAccept);
+      if (!p) return;
+      const targetKelas = state.db.kelas.find(k => k.unit === p.unit) || state.db.kelas[0];
+      if (!targetKelas) return toast("Buat data kelas terlebih dahulu", "error");
+      const newNis = String(new Date().getFullYear()).slice(-2) + String(state.db.santri.length + 1).padStart(4, "0");
+      const newSantriId = uid("s");
+      state.db.santri.push({
+        id: newSantriId, nis: newNis, nisn: "", nama: p.nama, jk: p.jk || "L",
+        tempatLahir: p.tempatLahir || "", tanggalLahir: p.tanggalLahir || "",
+        wali: p.wali || "", phone: p.phone || "", alamat: p.alamat || "",
+        unit: p.unit, kelasId: targetKelas.id, status: "Aktif"
+      });
+      state.db.pembagianKelas.push({ id: uid("pk"), taId: state.activeTaId, kelasId: targetKelas.id, santriId: newSantriId });
+      p.status = "Terdaftar";
+      p.santriId = newSantriId;
+      saveDB(`${p.nama} resmi diterima (NIS: ${newNis})!`);
+      renderPsbPendaftar(mc);
+    });
+    mc.querySelectorAll("[data-del-psb]").forEach(b => b.onclick = () => {
+      pa.pendaftar = pa.pendaftar.filter(x => x.id !== b.dataset.delPsb);
+      saveDB("Data pendaftar dihapus");
+      renderPsbPendaftar(mc);
+    });
+  }
+
+  function renderAlumniMutasi(mc) {
+    const pa = state.db.psbAlumni;
+    const activeSantri = state.db.santri.filter(s => s.status === "Aktif");
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Data Alumni &amp; Mutasi Santri</h3><p class="text-xs text-slate-500">Catat santri lulus, pindah, atau boyong beserta surat keterangan.</p></div>
+          <button id="btn-add-alm" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Catat Alumni / Mutasi</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">NIS</th><th class="py-2 px-3">Nama</th><th class="py-2 px-3">Unit</th><th class="py-2 px-3">Jenis</th><th class="py-2 px-3">Tahun</th><th class="py-2 px-3">Tujuan / Keterangan</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${pa.alumni.map(r => `
+                <tr>
+                  <td class="py-2.5 px-3 font-mono">${esc(r.nis)}</td>
+                  <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(r.nama)}</td>
+                  <td class="py-2.5 px-3">${esc(r.unit)}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-navy-50 text-navy-800">${esc(r.jenis)}</span></td>
+                  <td class="py-2.5 px-3">${esc(r.tahunLulus)}</td>
+                  <td class="py-2.5 px-3">${esc(r.tujuan || "-")}</td>
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                    <button data-srt-alm="${r.id}" class="text-navy-800 font-semibold hover:underline">Surat</button>
+                    <button data-del-alm="${r.id}" class="text-rose-600 hover:underline">Hapus</button>
+                  </td>
+                </tr>`).join("") || `<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada data alumni atau mutasi.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-alm").onclick = () => {
+      if (!activeSantri.length) return toast("Tidak ada santri aktif tersisa", "error");
+      openModal({
+        title: "Catat Alumni / Mutasi Santri",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-alm-form" class="space-y-3 text-xs">
+          <div><label class="block text-[11px] font-semibold mb-1">Pilih Santri Aktif *</label><select name="santriId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${activeSantri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)} (${esc(s.unit)})</option>`).join("")}</select></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[11px] font-semibold mb-1">Status</label><select name="jenis" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option>Lulus</option><option>Pindah</option><option>Boyong</option></select></div>
+            ${inputField("Tahun", "tahunLulus", String(new Date().getFullYear()))}
+          </div>
+          ${inputField("Tujuan / Catatan", "tujuan", "")}
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-alm-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-alm-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-alm-form")).entries());
+          const s = getSantriById(obj.santriId);
+          if (!s) return;
+          s.status = obj.jenis === "Lulus" ? "Lulus" : "Mutasi";
+          pa.alumni.push({ id: uid("alm"), santriId: s.id, nis: s.nis, nama: s.nama, unit: s.unit, tahunLulus: obj.tahunLulus, jenis: obj.jenis, tujuan: obj.tujuan.trim() });
+          saveDB(`${s.nama} dipindahkan ke Alumni / Mutasi`);
+          closeModal();
+          renderAlumniMutasi(mc);
+        }
+      });
+    };
+    mc.querySelectorAll("[data-srt-alm]").forEach(b => b.onclick = () => {
+      const r = pa.alumni.find(x => x.id === b.dataset.srtAlm);
+      if (!r) return;
+      openModal({
+        title: `Surat Keterangan ${r.jenis}`,
+        size: "max-w-lg",
+        bodyHTML: `
+          <div class="border border-slate-300 rounded-xl p-6 space-y-4 text-xs leading-relaxed">
+            ${buildKopHTML()}
+            <h3 class="text-center font-extrabold text-sm underline uppercase">SURAT KETERANGAN ${esc(r.jenis).toUpperCase()}</h3>
+            <p>Yang bertanda tangan di bawah ini, pimpinan <strong>${esc(state.db.lembaga.nama)}</strong>, menerangkan bahwa:</p>
+            <table class="w-full text-xs">
+              <tr><td class="w-36 py-1">Nama Lengkap</td><td>: <strong>${esc(r.nama)}</strong></td></tr>
+              <tr><td class="py-1">NIS</td><td>: ${esc(r.nis)}</td></tr>
+              <tr><td class="py-1">Unit Pendidikan</td><td>: ${esc(r.unit)}</td></tr>
+              <tr><td class="py-1">Status / Tahun</td><td>: ${esc(r.jenis)} (${esc(r.tahunLulus)})</td></tr>
+              ${r.tujuan ? `<tr><td class="py-1">Keterangan</td><td>: ${esc(r.tujuan)}</td></tr>` : ""}
+            </table>
+            <p>Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>
+          </div>`,
+        footerHTML: `<button onclick="window.print()" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Cetak Surat</button><button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Tutup</button>`
+      });
+    });
+    mc.querySelectorAll("[data-del-alm]").forEach(b => b.onclick = () => {
+      pa.alumni = pa.alumni.filter(x => x.id !== b.dataset.delAlm);
+      saveDB("Data alumni dihapus");
+      renderAlumniMutasi(mc);
+    });
+  }
+
+
+  /* =====================================================================
+     13F. LAYANAN PENDUKUNG (TABUNGAN, PERPUSTAKAAN, SARPRAS)
+  ===================================================================== */
+  function renderLayananPage(mc, sub) {
+    ensureSimadinDefaults();
+    if (sub === "perpustakaan") return renderPerpustakaanPage(mc);
+    if (sub === "sarpras") return renderSarprasPage(mc);
+    return renderTabunganPage(mc);
+  }
+
+  function getTabunganSaldo(santriId) {
+    const rows = state.db.layanan.tabungan.filter(t => t.santriId === santriId);
+    return rows.reduce((acc, r) => acc + (r.tipe === "setor" ? Number(r.nominal || 0) : -Number(r.nominal || 0)), 0);
+  }
+
+  function renderTabunganPage(mc) {
+    const ly = state.db.layanan;
+    const totalSetor = ly.tabungan.filter(x => x.tipe === "setor").reduce((a, b) => a + Number(b.nominal || 0), 0);
+    const totalTarik = ly.tabungan.filter(x => x.tipe === "tarik").reduce((a, b) => a + Number(b.nominal || 0), 0);
+    const totalSaldo = totalSetor - totalTarik;
+    const rows = [...ly.tabungan].sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || ""));
+
+    mc.innerHTML = `
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+            <div class="text-[11px] text-slate-500 font-semibold">Total Setoran</div>
+            <div class="text-lg font-extrabold text-emerald-700 mt-1">${fmtRp(totalSetor)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+            <div class="text-[11px] text-slate-500 font-semibold">Total Penarikan</div>
+            <div class="text-lg font-extrabold text-rose-700 mt-1">${fmtRp(totalTarik)}</div>
+          </div>
+          <div class="bg-navy-900 text-white rounded-2xl p-4 shadow-sm">
+            <div class="text-[11px] text-gold-300 font-semibold">Saldo Tabungan Santri</div>
+            <div class="text-lg font-extrabold mt-1">${fmtRp(totalSaldo)}</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div><h3 class="text-sm font-bold text-navy-900">Tabungan &amp; Uang Saku Santri</h3><p class="text-xs text-slate-500">Catat setoran dan penarikan uang saku santri secara rapi.</p></div>
+            <button id="btn-add-tab" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Transaksi Baru</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Tanggal</th><th class="py-2 px-3">Santri</th><th class="py-2 px-3">Tipe</th><th class="py-2 px-3 text-right">Nominal</th><th class="py-2 px-3 text-right">Saldo Santri</th><th class="py-2 px-3">Keterangan</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rows.map(r => {
+                  const s = getSantriById(r.santriId);
+                  return `
+                    <tr>
+                      <td class="py-2.5 px-3">${formatDateID(r.tanggal)}</td>
+                      <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(s?.nama || "-")}</td>
+                      <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.tipe==="setor"?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}">${r.tipe==="setor"?"SETOR":"TARIK"}</span></td>
+                      <td class="py-2.5 px-3 text-right font-bold ${r.tipe==="setor"?"text-emerald-700":"text-rose-700"}">${fmtRp(r.nominal)}</td>
+                      <td class="py-2.5 px-3 text-right font-semibold text-navy-900">${fmtRp(getTabunganSaldo(r.santriId))}</td>
+                      <td class="py-2.5 px-3">${esc(r.keterangan || "-")}</td>
+                      <td class="py-2.5 px-3 text-right"><button data-del-tab="${r.id}" class="text-rose-600 hover:underline">Hapus</button></td>
+                    </tr>`;
+                }).join("") || `<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada transaksi tabungan santri.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+
+    mc.querySelector("#btn-add-tab").onclick = () => {
+      if (!state.db.santri.length) return toast("Tambahkan data santri terlebih dahulu", "error");
+      openModal({
+        title: "Catat Transaksi Tabungan Santri",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-tab-form" class="space-y-3 text-xs">
+          <div><label class="block text-[11px] font-semibold mb-1">Santri *</label><select name="santriId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.santri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)} (Saldo: ${fmtRp(getTabunganSaldo(s.id))})</option>`).join("")}</select></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[11px] font-semibold mb-1">Tipe</label><select name="tipe" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option value="setor">Setor (+)</option><option value="tarik">Tarik (-)</option></select></div>
+            ${inputField("Nominal (Rp) *", "nominal", "", "number")}
+          </div>
+          ${inputField("Tanggal *", "tanggal", todayISO(), "date")}
+          ${inputField("Keterangan", "keterangan", "")}
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-tab-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-tab-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-tab-form")).entries());
+          const nom = Number(obj.nominal || 0);
+          if (nom <= 0) return toast("Nominal harus lebih dari 0", "error");
+          if (obj.tipe === "tarik" && nom > getTabunganSaldo(obj.santriId)) {
+            return toast("Saldo santri tidak mencukupi untuk penarikan ini", "warning");
+          }
+          ly.tabungan.push({ id: uid("tab"), tanggal: obj.tanggal || todayISO(), santriId: obj.santriId, tipe: obj.tipe, nominal: nom, keterangan: obj.keterangan.trim() });
+          saveDB("Transaksi tabungan disimpan");
+          closeModal();
+          renderTabunganPage(mc);
+        }
+      });
+    };
+    mc.querySelectorAll("[data-del-tab]").forEach(b => b.onclick = () => {
+      ly.tabungan = ly.tabungan.filter(x => x.id !== b.dataset.delTab);
+      saveDB("Transaksi tabungan dihapus");
+      renderTabunganPage(mc);
+    });
+  }
+
+  function renderPerpustakaanPage(mc) {
+    const ly = state.db.layanan;
+    const getTersedia = (bk) => {
+      const dipinjam = ly.pinjam.filter(p => p.bukuId === bk.id && p.status === "Dipinjam").length;
+      return Math.max(0, Number(bk.stok || 0) - dipinjam);
+    };
+    const openBukuModal = (existing = null) => {
+      const bk = existing || { kode: "", judul: "", penulis: "", kategori: "Kitab Kuning", stok: 5, unit: "Pondok" };
+      openModal({
+        title: existing ? "Edit Buku / Kitab" : "Tambah Buku / Kitab",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-bk-form" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            ${inputField("Kode *", "kode", bk.kode)}
+            ${inputField("Stok *", "stok", String(bk.stok), "number")}
+          </div>
+          ${inputField("Judul Buku / Kitab *", "judul", bk.judul)}
+          ${inputField("Penulis / Muallif", "penulis", bk.penulis)}
+          <div class="grid grid-cols-2 gap-2">
+            ${inputField("Kategori", "kategori", bk.kategori)}
+            <div><label class="block text-[11px] font-semibold mb-1">Unit</label><select name="unit" class="w-full px-3 py-2 rounded-lg border border-slate-300">${["Semua","MDT","TPQ","Pondok"].map(u => `<option ${bk.unit===u?"selected":""}>${u}</option>`).join("")}</select></div>
+          </div>
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-bk-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-bk-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-bk-form")).entries());
+          if (!obj.kode.trim() || !obj.judul.trim()) return toast("Kode & judul wajib diisi", "error");
+          const payload = { kode: obj.kode.trim(), judul: obj.judul.trim(), penulis: obj.penulis.trim(), kategori: obj.kategori.trim(), stok: Math.max(0, Number(obj.stok) || 0), unit: obj.unit };
+          if (existing) Object.assign(existing, payload);
+          else ly.buku.push({ id: uid("bk"), ...payload });
+          saveDB(existing ? "Data buku diperbarui" : "Buku ditambahkan");
+          closeModal();
+          renderPerpustakaanPage(mc);
+        }
+      });
+    };
+
+    mc.innerHTML = `
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-sm font-bold text-navy-900">Katalog Perpustakaan &amp; Kitab</h3><p class="text-xs text-slate-500">Kelola stok kitab/buku dan peminjaman santri.</p></div>
+            <div class="flex gap-2">
+              <button id="btn-add-pinjam" class="px-3.5 py-2 rounded-xl border border-navy-900 text-navy-900 text-xs font-semibold">+ Catat Pinjam</button>
+              <button id="btn-add-buku" class="px-3.5 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Tambah Buku</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Kode</th><th class="py-2 px-3">Judul</th><th class="py-2 px-3">Penulis</th><th class="py-2 px-3">Kategori</th><th class="py-2 px-3 text-center">Tersedia</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${ly.buku.map(bk => `
+                  <tr>
+                    <td class="py-2.5 px-3 font-mono font-bold">${esc(bk.kode)}</td>
+                    <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(bk.judul)}</td>
+                    <td class="py-2.5 px-3">${esc(bk.penulis || "-")}</td>
+                    <td class="py-2.5 px-3">${esc(bk.kategori)}</td>
+                    <td class="py-2.5 px-3 text-center font-bold">${getTersedia(bk)}/${bk.stok}</td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                      <button data-edit-bk="${bk.id}" class="text-navy-800 font-semibold hover:underline">Edit</button>
+                      <button data-del-bk="${bk.id}" class="text-rose-600 hover:underline">Hapus</button>
+                    </td>
+                  </tr>`).join("") || `<tr><td colspan="6" class="text-center py-6 text-slate-400">Belum ada koleksi buku / kitab.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
+          <h4 class="text-xs font-bold text-navy-900 uppercase tracking-wider">Riwayat Peminjaman</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3">Santri</th><th class="py-2 px-3">Judul Buku / Kitab</th><th class="py-2 px-3">Pinjam</th><th class="py-2 px-3">Batas Kembali</th><th class="py-2 px-3">Status</th><th class="py-2 px-3 text-right">Aksi</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${ly.pinjam.map(p => {
+                  const bk = ly.buku.find(x => x.id === p.bukuId);
+                  const s = getSantriById(p.santriId);
+                  return `
+                    <tr>
+                      <td class="py-2 px-3 font-semibold">${esc(s?.nama || "-")}</td>
+                      <td class="py-2 px-3">${esc(bk?.judul || "-")}</td>
+                      <td class="py-2 px-3">${formatDateID(p.tglPinjam)}</td>
+                      <td class="py-2 px-3">${formatDateID(p.tglKembali)}</td>
+                      <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${p.status==="Kembali"?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-700"}">${esc(p.status)}</span></td>
+                      <td class="py-2 px-3 text-right whitespace-nowrap space-x-2">
+                        ${p.status === "Dipinjam" ? `<button data-pjm-ok="${p.id}" class="text-emerald-700 font-semibold hover:underline">Kembalikan</button>` : ""}
+                        <button data-del-pjm="${p.id}" class="text-rose-600 hover:underline">Hapus</button>
+                      </td>
+                    </tr>`;
+                }).join("") || `<tr><td colspan="6" class="text-center py-6 text-slate-400">Belum ada peminjaman.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+
+    mc.querySelector("#btn-add-buku").onclick = () => openBukuModal();
+    mc.querySelectorAll("[data-edit-bk]").forEach(b => b.onclick = () => openBukuModal(ly.buku.find(x => x.id === b.dataset.editBk)));
+    mc.querySelectorAll("[data-del-bk]").forEach(b => b.onclick = () => {
+      ly.buku = ly.buku.filter(x => x.id !== b.dataset.delBk);
+      ly.pinjam = ly.pinjam.filter(x => x.bukuId !== b.dataset.delBk);
+      saveDB("Buku dihapus");
+      renderPerpustakaanPage(mc);
+    });
+    mc.querySelector("#btn-add-pinjam").onclick = () => {
+      if (!ly.buku.length || !state.db.santri.length) return toast("Pastikan data buku dan santri sudah ada", "error");
+      openModal({
+        title: "Catat Peminjaman Buku / Kitab",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-pjm-form" class="space-y-3 text-xs">
+          <div><label class="block text-[11px] font-semibold mb-1">Santri *</label><select name="santriId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${state.db.santri.map(s => `<option value="${s.id}">${esc(s.nis)} — ${esc(s.nama)}</option>`).join("")}</select></div>
+          <div><label class="block text-[11px] font-semibold mb-1">Buku / Kitab *</label><select name="bukuId" class="w-full px-3 py-2 rounded-lg border border-slate-300">${ly.buku.map(bk => `<option value="${bk.id}">${esc(bk.judul)} (Tersedia: ${getTersedia(bk)})</option>`).join("")}</select></div>
+          <div class="grid grid-cols-2 gap-2">
+            ${inputField("Tgl Pinjam *", "tglPinjam", todayISO(), "date")}
+            ${inputField("Batas Kembali *", "tglKembali", todayISO(), "date")}
+          </div>
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-pjm-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-pjm-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-pjm-form")).entries());
+          const bk = ly.buku.find(x => x.id === obj.bukuId);
+          if (!bk || getTersedia(bk) <= 0) return toast("Stok buku habis / sedang dipinjam semua", "warning");
+          ly.pinjam.push({ id: uid("pjm"), ...obj, status: "Dipinjam" });
+          saveDB("Peminjaman dicatat");
+          closeModal();
+          renderPerpustakaanPage(mc);
+        }
+      });
+    };
+    mc.querySelectorAll("[data-pjm-ok]").forEach(b => b.onclick = () => {
+      const p = ly.pinjam.find(x => x.id === b.dataset.pjmOk);
+      if (p) { p.status = "Kembali"; saveDB("Buku dikembalikan"); renderPerpustakaanPage(mc); }
+    });
+    mc.querySelectorAll("[data-del-pjm]").forEach(b => b.onclick = () => {
+      ly.pinjam = ly.pinjam.filter(x => x.id !== b.dataset.delPjm);
+      saveDB("Riwayat pinjam dihapus");
+      renderPerpustakaanPage(mc);
+    });
+  }
+
+  function renderSarprasPage(mc) {
+    const ly = state.db.layanan;
+    const openSarprasModal = (existing = null) => {
+      const a = existing || { kode: "", nama: "", unit: "Semua", jumlah: 1, kondisi: "Baik", lokasi: "", catatan: "" };
+      openModal({
+        title: existing ? "Edit Aset Sarpras" : "Tambah Aset Sarpras",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-sp-form" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            ${inputField("Kode Aset *", "kode", a.kode)}
+            ${inputField("Jumlah *", "jumlah", String(a.jumlah), "number")}
+          </div>
+          ${inputField("Nama Barang / Aset *", "nama", a.nama)}
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[11px] font-semibold mb-1">Unit</label><select name="unit" class="w-full px-3 py-2 rounded-lg border border-slate-300">${["Semua","MDT","TPQ","Pondok"].map(u => `<option ${a.unit===u?"selected":""}>${u}</option>`).join("")}</select></div>
+            <div><label class="block text-[11px] font-semibold mb-1">Kondisi</label><select name="kondisi" class="w-full px-3 py-2 rounded-lg border border-slate-300">${["Baik","Rusak Ringan","Rusak Berat"].map(k => `<option ${a.kondisi===k?"selected":""}>${k}</option>`).join("")}</select></div>
+          </div>
+          ${inputField("Lokasi / Ruang", "lokasi", a.lokasi)}
+          ${inputField("Catatan", "catatan", a.catatan)}
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-sp-save" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Simpan</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-sp-save").onclick = () => {
+          const obj = Object.fromEntries(new FormData(dlg.querySelector("#m-sp-form")).entries());
+          if (!obj.kode.trim() || !obj.nama.trim()) return toast("Kode & nama aset wajib diisi", "error");
+          const payload = { kode: obj.kode.trim(), nama: obj.nama.trim(), unit: obj.unit, jumlah: Math.max(1, Number(obj.jumlah) || 1), kondisi: obj.kondisi, lokasi: obj.lokasi.trim(), catatan: obj.catatan.trim() };
+          if (existing) Object.assign(existing, payload);
+          else ly.sarpras.push({ id: uid("sp"), ...payload });
+          saveDB(existing ? "Aset diperbarui" : "Aset ditambahkan");
+          closeModal();
+          renderSarprasPage(mc);
+        }
+      });
+    };
+
+    mc.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div><h3 class="text-sm font-bold text-navy-900">Inventaris Sarana &amp; Prasarana</h3><p class="text-xs text-slate-500">Pantau jumlah, lokasi, dan kondisi aset di seluruh unit.</p></div>
+          <button id="btn-add-sp" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold">+ Tambah Aset</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="bg-navy-50 text-navy-900 text-left"><th class="py-2 px-3 rounded-l-lg">Kode</th><th class="py-2 px-3">Nama Aset</th><th class="py-2 px-3">Unit</th><th class="py-2 px-3 text-center">Jumlah</th><th class="py-2 px-3">Lokasi</th><th class="py-2 px-3">Kondisi</th><th class="py-2 px-3 text-right rounded-r-lg">Aksi</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${ly.sarpras.map(a => `
+                <tr>
+                  <td class="py-2.5 px-3 font-mono font-bold">${esc(a.kode)}</td>
+                  <td class="py-2.5 px-3 font-semibold text-navy-900">${esc(a.nama)}</td>
+                  <td class="py-2.5 px-3">${esc(a.unit)}</td>
+                  <td class="py-2.5 px-3 text-center font-bold">${a.jumlah}</td>
+                  <td class="py-2.5 px-3">${esc(a.lokasi || "-")}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.kondisi==="Baik"?"bg-emerald-50 text-emerald-700":a.kondisi==="Rusak Ringan"?"bg-amber-50 text-amber-700":"bg-rose-50 text-rose-700"}">${esc(a.kondisi)}</span></td>
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                    <button data-edit-sp="${a.id}" class="text-navy-800 font-semibold hover:underline">Edit</button>
+                    <button data-del-sp="${a.id}" class="text-rose-600 hover:underline">Hapus</button>
+                  </td>
+                </tr>`).join("") || `<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada data inventaris sarpras.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    mc.querySelector("#btn-add-sp").onclick = () => openSarprasModal();
+    mc.querySelectorAll("[data-edit-sp]").forEach(b => b.onclick = () => openSarprasModal(ly.sarpras.find(x => x.id === b.dataset.editSp)));
+    mc.querySelectorAll("[data-del-sp]").forEach(b => b.onclick = () => {
+      ly.sarpras = ly.sarpras.filter(x => x.id !== b.dataset.delSp);
+      saveDB("Aset dihapus");
+      renderSarprasPage(mc);
+    });
+  }
+
   function renderUjianKartuPage(mc, sub) {
     ensureSimadinDefaults();
     if (sub === "ruang") return renderRuangAcakKursi(mc);
@@ -4888,6 +6522,10 @@
             <input id="cp-gas-url" type="url" value="${esc(sc.gasUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec"
               class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono" />
           </div>
+          <label class="inline-flex items-center gap-2 text-xs text-navy-900 font-medium cursor-pointer">
+            <input id="cp-auto-sync" type="checkbox" ${sc.autoSync !== false ? "checked" : ""} class="rounded border-slate-300" />
+            <span>Sinkronisasi otomatis setiap ada perubahan &amp; saat internet tersambung kembali</span>
+          </label>
           <div class="flex flex-wrap items-center gap-2">
             <button id="cp-sync-push" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Kirim (Sync) ke Drive</button>
             <button id="cp-sync-pull" class="px-4 py-2 rounded-xl border border-navy-900 text-navy-900 hover:bg-navy-50 font-semibold">Tarik Data dari Drive</button>
@@ -4902,6 +6540,7 @@
       sc.adminPin = mc.querySelector("#cp-pin").value.trim();
       sc.minAttendanceExam = clamp(num(mc.querySelector("#cp-min-pct").value, 75), 0, 100);
       sc.gasUrl = mc.querySelector("#cp-gas-url").value.trim();
+      sc.autoSync = mc.querySelector("#cp-auto-sync").checked;
       saveDB("Pengaturan PIN, kehadiran ujian & Cloud disimpan");
       renderCloudPinSettings(mc);
     };
@@ -4913,11 +6552,17 @@
       sc.gasUrl = url;
       st.textContent = "Menghubungi server Apps Script...";
       try {
-        const res = await fetch(url, { method: "POST", body: JSON.stringify({ action: "syncAllDataToDrive", db: state.db }) });
+        sc.updatedAt = Date.now();
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "syncAllDataToDrive", updatedAt: sc.updatedAt, db: state.db })
+        });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         sc.lastSyncAt = new Date().toLocaleString("id-ID");
         sc.offlineQueue = [];
-        saveDB("Sinkronisasi ke Google Drive berhasil!");
+        __syncDirty = false;
+        saveDB("Sinkronisasi ke Google Drive berhasil!", true);
         renderCloudPinSettings(mc);
       } catch (err) {
         st.innerHTML = `<span class="text-rose-600 font-semibold">Tidak dapat terhubung ke server Apps Script dari browser ini (${esc(err.message)}). Data tetap aman tersimpan secara lokal di IndexedDB.</span>`;
@@ -4937,8 +6582,10 @@
         if (!incoming || !incoming.santri) throw new Error("Format respons tidak berisi data santri.");
         state.db = incoming;
         ensureSimadinDefaults();
+        state.db.simadinConfig.updatedAt = Number(json.updatedAt || incoming?.simadinConfig?.updatedAt || Date.now());
         state.db.simadinConfig.lastSyncAt = new Date().toLocaleString("id-ID");
-        saveDB("Data berhasil ditarik dari Google Drive!");
+        __syncDirty = false;
+        saveDB("Data berhasil ditarik dari Google Drive!", true);
         renderGlobalSelectors();
         renderCurrentPage();
       } catch (err) {
@@ -5037,6 +6684,7 @@
     });
     document.getElementById("btn-quick-backup").addEventListener("click", downloadBackupJSON);
 
+    initAutoSync();
     if (window.lucide) lucide.createIcons();
   }
 
