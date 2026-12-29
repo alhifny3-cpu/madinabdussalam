@@ -1477,6 +1477,7 @@
     }
     errEl.classList.add("hidden");
     state.user = u;
+    try { localStorage.setItem("abdussalam_session_uid", u.id); } catch {}
     if (u.role === "Wali Kelas" && u.kelasWaliId) {
       state.filters.kelasId = u.kelasWaliId;
     }
@@ -1491,14 +1492,41 @@
 
   function logout() {
     state.user = null;
+    try {
+      localStorage.removeItem("abdussalam_session_uid");
+      localStorage.removeItem("abdussalam_session_page");
+      localStorage.removeItem("abdussalam_session_sub");
+    } catch {}
     document.getElementById("app-shell").classList.add("hidden");
     document.getElementById("login-screen").classList.remove("hidden");
     renderLoginChips();
     if (window.lucide) lucide.createIcons();
   }
 
+  let __logoBlobCache = { raw: "", url: "" };
+  function getSafeLogoUrl() {
+    const raw = state.db?.lembaga?.logoDataUri || LOGO_URI;
+    if (!raw || !raw.startsWith("data:")) return raw;
+    if (__logoBlobCache.raw === raw && __logoBlobCache.url) return __logoBlobCache.url;
+    try {
+      const parts = raw.split(",");
+      const mime = (parts[0].match(/:(.*?);/) || [])[1] || "image/png";
+      const bin = atob(parts[1] || "");
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const blob = new Blob([arr], { type: mime });
+      if (__logoBlobCache.url && __logoBlobCache.url.startsWith("blob:")) {
+        try { URL.revokeObjectURL(__logoBlobCache.url); } catch {}
+      }
+      __logoBlobCache = { raw, url: URL.createObjectURL(blob) };
+      return __logoBlobCache.url;
+    } catch {
+      return raw;
+    }
+  }
+
   function updateBrandLogos() {
-    const uri = state.db.lembaga.logoDataUri || LOGO_URI;
+    const uri = getSafeLogoUrl();
     ["login-logo-img", "sidebar-logo-img"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.src = uri;
@@ -1592,6 +1620,10 @@
     if (menu && menu.children && !subpage) subpage = menu.children[0].id;
     state.subpage = subpage;
     if (menu && menu.children) state.openGroups[page] = true;
+    try {
+      localStorage.setItem("abdussalam_session_page", page);
+      localStorage.setItem("abdussalam_session_sub", subpage || "");
+    } catch {}
 
     const crumb = document.getElementById("header-breadcrumb");
     const title = document.getElementById("header-title");
@@ -2725,26 +2757,50 @@
 
   function renderPembagianKelas(mc) {
     const kId = state.filters.kelasId || state.db.kelas[0]?.id;
+    const targetKelas = getKelasById(kId);
     const assigned = getSantriInKelas(kId);
     const assignedIds = new Set(assigned.map(s => s.id));
-    const others = state.db.santri.filter(s => !assignedIds.has(s.id));
+    const pkFilter = state.filters.pkFilter || "all";
+    const pkJk = state.filters.pkJk || "all";
+    const pkSearch = (state.filters.pkSearch || "").trim().toLowerCase();
+
+    const assignedInTa = new Set(
+      state.db.pembagianKelas.filter(p => p.taId === state.activeTaId).map(p => p.santriId)
+    );
+    const others = state.db.santri.filter(s => {
+      if (assignedIds.has(s.id)) return false;
+      if (pkFilter === "unassigned" && (assignedInTa.has(s.id) || s.kelasId)) return false;
+      if (pkFilter === "sameUnit" && targetKelas && s.unit !== targetKelas.unit) return false;
+      if (pkJk !== "all" && (s.jk || "").toUpperCase() !== pkJk) return false;
+      if (pkSearch && !(`${s.nama} ${s.nis}`.toLowerCase().includes(pkSearch))) return false;
+      return true;
+    });
 
     mc.innerHTML = `
       <div class="space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
             <label class="font-semibold text-navy-900">Pilih Kelas:</label>
             <select id="pk-kelas" class="px-3 py-2 rounded-xl border border-slate-300 font-semibold text-navy-900">
               ${state.db.kelas.map(k => `<option value="${k.id}" ${k.id===kId?"selected":""}>${esc(k.nama)} (${esc(k.unit)})</option>`).join("")}
             </select>
+            <span class="text-slate-500 ml-1">TA: <strong>${esc(getTaById(state.activeTaId)?.nama)}</strong></span>
           </div>
-          <span class="text-xs text-slate-500">Tahun Ajaran: <strong>${esc(getTaById(state.activeTaId)?.nama)}</strong></span>
+          ${canEditMaster() ? `
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button id="pk-auto-sync" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold" title="Salin otomatis semua santri aktif berdasarkan kelas bawaan mereka">Auto-Sinkron Semua</button>
+              <button id="pk-copy-ta" class="px-3.5 py-2 rounded-xl border border-navy-900 text-navy-900 hover:bg-navy-50 font-semibold">Salin dari TA Lain</button>
+            </div>
+          ` : ""}
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3">
-            <h3 class="text-sm font-bold text-navy-900">Anggota Kelas (${assigned.length})</h3>
-            <div class="divide-y divide-slate-100">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-navy-900">Anggota Kelas (${assigned.length})</h3>
+              ${canEditMaster() && assigned.length ? `<button id="pk-rm-all" class="text-[11px] text-rose-600 font-semibold hover:underline">Keluarkan Semua</button>` : ""}
+            </div>
+            <div class="divide-y divide-slate-100 max-h-[28rem] overflow-y-auto">
               ${assigned.map(s => `
                 <div class="py-2 flex items-center justify-between text-xs">
                   <div><span class="font-semibold text-navy-900">${esc(s.nama)}</span> <span class="text-slate-400 font-mono">(${esc(s.nis)})</span></div>
@@ -2754,26 +2810,147 @@
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3">
-            <h3 class="text-sm font-bold text-navy-900">Pindahkan / Tambahkan Santri Lain (${others.length})</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-navy-900">Tambah Massal / Pindahkan (${others.length})</h3>
+              ${canEditMaster() && others.length ? `<button id="pk-add-selected" class="px-3 py-1.5 rounded-lg bg-navy-900 text-gold-300 text-[11px] font-semibold">Masukkan Terpilih</button>` : ""}
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <input id="pk-search" type="search" value="${esc(state.filters.pkSearch || "")}" placeholder="Cari nama / NIS..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-lg border border-slate-300" />
+              <select id="pk-jk" class="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold text-navy-900">
+                <option value="all" ${pkJk==="all"?"selected":""}>Putra &amp; Putri</option>
+                <option value="L" ${pkJk==="L"?"selected":""}>Putra (L)</option>
+                <option value="P" ${pkJk==="P"?"selected":""}>Putri (P)</option>
+              </select>
+              <select id="pk-filter" class="px-2.5 py-1.5 rounded-lg border border-slate-300">
+                <option value="all" ${pkFilter==="all"?"selected":""}>Semua Santri</option>
+                <option value="unassigned" ${pkFilter==="unassigned"?"selected":""}>Belum Punya Kelas</option>
+                <option value="sameUnit" ${pkFilter==="sameUnit"?"selected":""}>Unit ${esc(targetKelas?.unit || "-")}</option>
+              </select>
+            </div>
+            ${canEditMaster() && others.length ? `
+              <label class="inline-flex items-center gap-2 text-[11px] font-semibold text-navy-800 cursor-pointer">
+                <input id="pk-check-all" type="checkbox" class="rounded border-slate-300" />
+                <span>Pilih semua (${others.length} santri yang tampil)</span>
+              </label>
+            ` : ""}
             <div class="divide-y divide-slate-100 max-h-96 overflow-y-auto">
               ${others.map(s => `
-                <div class="py-2 flex items-center justify-between text-xs">
-                  <div><span class="font-semibold text-slate-800">${esc(s.nama)}</span> <span class="text-slate-400 text-[11px]">• ${esc(getKelasById(s.kelasId)?.nama || "-")}</span></div>
-                  ${canEditMaster() ? `<button data-add-pk="${s.id}" class="px-2.5 py-1 rounded-lg bg-navy-900 text-gold-300 text-[11px] font-semibold">+ Masukkan</button>` : ""}
-                </div>`).join("") || `<div class="text-xs text-slate-400 py-4">Semua santri sudah masuk kelas ini.</div>`}
+                <div class="py-2 flex items-center justify-between gap-2 text-xs">
+                  <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+                    ${canEditMaster() ? `<input type="checkbox" class="pk-chk rounded border-slate-300" value="${s.id}" />` : ""}
+                    <span class="truncate"><span class="font-semibold text-slate-800">${esc(s.nama)}</span> <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${s.jk==="P"?"bg-pink-50 text-pink-700":"bg-sky-50 text-sky-700"}">${s.jk==="P"?"P":"L"}</span> <span class="text-slate-400 text-[11px]">• ${esc(s.unit)} • ${esc(getKelasById(s.kelasId)?.nama || "Belum ada kelas")}</span></span>
+                  </label>
+                  ${canEditMaster() ? `<button data-add-pk="${s.id}" class="px-2.5 py-1 rounded-lg border border-navy-900 text-navy-900 hover:bg-navy-50 text-[11px] font-semibold shrink-0">+</button>` : ""}
+                </div>`).join("") || `<div class="text-xs text-slate-400 py-4">Tidak ada santri yang cocok dengan filter.</div>`}
             </div>
           </div>
         </div>
       </div>
     `;
-    mc.querySelector("#pk-kelas").onchange = (e) => { state.filters.kelasId = e.target.value; renderCurrentPage(); };
+    mc.querySelector("#pk-kelas").onchange = (e) => {
+      state.filters.kelasId = e.target.value;
+      const nm = (getKelasById(e.target.value)?.nama || "").toLowerCase();
+      if (/putri|banat|akhwat|\(p\)/.test(nm)) state.filters.pkJk = "P";
+      else if (/putra|banin|ikhwan|\(l\)/.test(nm)) state.filters.pkJk = "L";
+      else state.filters.pkJk = "all";
+      renderCurrentPage();
+    };
+    mc.querySelector("#pk-jk").onchange = (e) => { state.filters.pkJk = e.target.value; renderCurrentPage(); };
+    mc.querySelector("#pk-filter").onchange = (e) => { state.filters.pkFilter = e.target.value; renderCurrentPage(); };
+    const srch = mc.querySelector("#pk-search");
+    if (srch) srch.oninput = (e) => {
+      state.filters.pkSearch = e.target.value;
+      const pos = e.target.selectionStart;
+      renderCurrentPage();
+      const el2 = mc.querySelector("#pk-search");
+      if (el2) { el2.focus(); try { el2.setSelectionRange(pos, pos); } catch {} }
+    };
+
+    const chkAll = mc.querySelector("#pk-check-all");
+    if (chkAll) chkAll.onchange = () => {
+      mc.querySelectorAll(".pk-chk").forEach(c => { c.checked = chkAll.checked; });
+    };
+
+    const addSelectedBtn = mc.querySelector("#pk-add-selected");
+    if (addSelectedBtn) addSelectedBtn.onclick = () => {
+      const ids = Array.from(mc.querySelectorAll(".pk-chk:checked")).map(c => c.value);
+      if (!ids.length) return toast("Centang minimal satu santri terlebih dahulu", "warning");
+      const idSet = new Set(ids);
+      state.db.pembagianKelas = state.db.pembagianKelas.filter(p => !(p.taId === state.activeTaId && idSet.has(p.santriId)));
+      ids.forEach(sid => {
+        const s = getSantriById(sid);
+        if (s) s.kelasId = kId;
+        state.db.pembagianKelas.push({ taId: state.activeTaId, santriId: sid, kelasId: kId });
+      });
+      saveDB(`${ids.length} santri berhasil dimasukkan ke ${targetKelas?.nama || "kelas"}`);
+      renderCurrentPage();
+    };
+
+    const autoBtn = mc.querySelector("#pk-auto-sync");
+    if (autoBtn) autoBtn.onclick = () => {
+      let added = 0;
+      state.db.santri.filter(s => s.status === "Aktif" && s.kelasId && getKelasById(s.kelasId)).forEach(s => {
+        const exists = state.db.pembagianKelas.some(p => p.taId === state.activeTaId && p.santriId === s.id);
+        if (!exists) {
+          state.db.pembagianKelas.push({ taId: state.activeTaId, santriId: s.id, kelasId: s.kelasId });
+          added++;
+        }
+      });
+      if (added === 0) return toast("Semua santri aktif sudah tersinkron di TA ini", "info");
+      saveDB(`${added} santri otomatis dimasukkan ke kelasnya masing-masing!`);
+      renderCurrentPage();
+    };
+
+    const copyBtn = mc.querySelector("#pk-copy-ta");
+    if (copyBtn) copyBtn.onclick = () => {
+      const otherTas = state.db.tahunAjaran.filter(t => t.id !== state.activeTaId);
+      if (!otherTas.length) return toast("Belum ada Tahun Ajaran lain untuk disalin", "info");
+      openModal({
+        title: "Salin Pembagian Kelas dari Tahun Ajaran Lain",
+        size: "max-w-md",
+        bodyHTML: `<form id="m-copy-ta" class="space-y-3 text-xs">
+          <p class="text-slate-600">Seluruh anggota kelas pada Tahun Ajaran sumber akan disalin ke <strong>${esc(getTaById(state.activeTaId)?.nama)}</strong> tanpa menghapus data yang sudah ada.</p>
+          <select name="srcTaId" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-semibold">${otherTas.map(t => `<option value="${t.id}">TA ${esc(t.nama)}</option>`).join("")}</select>
+        </form>`,
+        footerHTML: `<button onclick="window.__app.closeModal()" class="px-4 py-2 rounded-lg border text-xs">Batal</button><button id="m-copy-ta-ok" class="px-4 py-2 rounded-lg bg-navy-900 text-white text-xs font-semibold">Salin Sekarang</button>`,
+        onBind: (dlg) => dlg.querySelector("#m-copy-ta-ok").onclick = () => {
+          const srcTaId = dlg.querySelector("select[name='srcTaId']").value;
+          const srcRows = state.db.pembagianKelas.filter(p => p.taId === srcTaId);
+          if (!srcRows.length) return toast("TA sumber belum memiliki data pembagian kelas", "warning");
+          let copied = 0;
+          srcRows.forEach(p => {
+            if (!state.db.pembagianKelas.some(x => x.taId === state.activeTaId && x.santriId === p.santriId)) {
+              state.db.pembagianKelas.push({ taId: state.activeTaId, santriId: p.santriId, kelasId: p.kelasId });
+              const s = getSantriById(p.santriId);
+              if (s) s.kelasId = p.kelasId;
+              copied++;
+            }
+          });
+          saveDB(`${copied} santri berhasil disalin ke TA aktif!`);
+          closeModal();
+          renderCurrentPage();
+        }
+      });
+    };
+
+    const rmAllBtn = mc.querySelector("#pk-rm-all");
+    if (rmAllBtn) rmAllBtn.onclick = () => {
+      confirmModal("Keluarkan Semua Santri", `Yakin ingin mengeluarkan semua ${assigned.length} santri dari ${targetKelas?.nama || "kelas ini"}?`, () => {
+        const rmSet = new Set(assigned.map(s => s.id));
+        state.db.pembagianKelas = state.db.pembagianKelas.filter(p => !(p.taId === state.activeTaId && rmSet.has(p.santriId) && p.kelasId === kId));
+        assigned.forEach(s => { if (s.kelasId === kId) s.kelasId = ""; });
+        saveDB(`Seluruh santri dikeluarkan dari ${targetKelas?.nama || "kelas"}`);
+        renderCurrentPage();
+      });
+    };
+
     mc.querySelectorAll("[data-add-pk]").forEach(b => b.onclick = () => {
       const s = getSantriById(b.dataset.addPk);
       if (!s) return;
       s.kelasId = kId;
       state.db.pembagianKelas = state.db.pembagianKelas.filter(p => !(p.taId === state.activeTaId && p.santriId === s.id));
       state.db.pembagianKelas.push({ taId: state.activeTaId, santriId: s.id, kelasId: kId });
-      saveDB(`${s.nama} dipindahkan ke ${getKelasById(kId)?.nama}`);
+      saveDB(`${s.nama} dipindahkan ke ${targetKelas?.nama}`);
       renderCurrentPage();
     });
     mc.querySelectorAll("[data-rm-pk]").forEach(b => b.onclick = () => {
@@ -5301,14 +5478,14 @@
               return `
                 <div class="id-card-cr80 shadow-sm flex flex-col justify-between">
                   <div class="bg-navy-900 text-white px-3 py-2 flex items-center gap-2 border-b-2 border-gold-500">
-                    <img src="${l.logoDataUri || LOGO_URI}" class="w-7 h-7 object-contain bg-white rounded p-0.5" alt="Logo" />
+                    <img data-card-logo class="w-7 h-7 object-contain bg-white rounded p-0.5" alt="Logo" />
                     <div class="leading-tight min-w-0">
                       <div class="text-[9px] text-gold-300 font-bold truncate">${esc(l.yayasan)}</div>
                       <div class="text-[10.5px] font-extrabold truncate">${esc(l.nama)}</div>
                     </div>
                   </div>
                   <div class="p-3 flex items-center gap-3 flex-1">
-                    ${s.foto ? `<img src="${s.foto}" class="w-14 h-[72px] object-cover rounded-lg border border-slate-300 shrink-0" alt="Foto" />` : `<div class="w-14 h-[72px] rounded-lg bg-navy-50 border border-slate-200 flex items-center justify-center text-navy-700 font-extrabold text-lg shrink-0">${esc((s.nama||"?")[0])}</div>`}
+                    ${s.foto ? `<img data-card-foto="${s.id}" class="w-14 h-[72px] object-cover rounded-lg border border-slate-300 shrink-0" alt="Foto" />` : `<div class="w-14 h-[72px] rounded-lg bg-navy-50 border border-slate-200 flex items-center justify-center text-navy-700 font-extrabold text-lg shrink-0">${esc((s.nama||"?")[0])}</div>`}
                     <div class="flex-1 min-w-0 text-[10px] space-y-0.5">
                       <div class="font-extrabold text-navy-900 text-xs truncate">${esc(s.nama)}</div>
                       <div class="font-mono text-slate-600">NIS: ${esc(s.nis)}</div>
@@ -5323,7 +5500,7 @@
               <div class="exam-card-box shadow-sm p-4 space-y-3 text-xs">
                 <div class="flex items-center justify-between border-b-2 border-navy-900 pb-2">
                   <div class="flex items-center gap-2">
-                    <img src="${l.logoDataUri || LOGO_URI}" class="w-9 h-9 object-contain" alt="Logo" />
+                    <img data-card-logo class="w-9 h-9 object-contain" alt="Logo" />
                     <div>
                       <div class="text-[10px] uppercase tracking-wider text-gold-600 font-bold">KARTU PESERTA UJIAN</div>
                       <div class="font-extrabold text-navy-900 text-xs">${esc(l.nama)}</div>
@@ -5333,7 +5510,7 @@
                   <div data-qr="${esc(s.nis)}" class="bg-white p-1 border border-slate-200 rounded"></div>
                 </div>
                 <div class="flex items-center gap-3">
-                  ${s.foto ? `<img src="${s.foto}" class="w-16 h-20 object-cover rounded-lg border border-slate-300" alt="Foto" />` : `<div class="w-16 h-20 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-center text-[10px] text-slate-400">Foto 3x4</div>`}
+                  ${s.foto ? `<img data-card-foto="${s.id}" class="w-16 h-20 object-cover rounded-lg border border-slate-300" alt="Foto" />` : `<div class="w-16 h-20 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-center text-[10px] text-slate-400">Foto 3x4</div>`}
                   <table class="text-[11px] flex-1">
                     <tr><td class="text-slate-500 w-24">Nama</td><td class="font-bold">: ${esc(s.nama)}</td></tr>
                     <tr><td class="text-slate-500">NIS</td><td class="font-mono">: ${esc(s.nis)}</td></tr>
@@ -5350,6 +5527,12 @@
     mc.querySelector("#ku-kelas").onchange = (e) => { state.filters.kartuKelasId = e.target.value; renderKartuSantriUjian(mc); if (window.lucide) lucide.createIcons({ nodes: [mc] }); };
     mc.querySelector("#ku-type").onchange = (e) => { state.filters.kartuType = e.target.value; renderKartuSantriUjian(mc); if (window.lucide) lucide.createIcons({ nodes: [mc] }); };
     mc.querySelector("#ku-print").onclick = () => { applyPrintStyles("portrait"); window.print(); };
+    const safeLogo = getSafeLogoUrl();
+    mc.querySelectorAll("img[data-card-logo]").forEach(img => { img.src = safeLogo; });
+    mc.querySelectorAll("img[data-card-foto]").forEach(img => {
+      const sObj = getSantriById(img.dataset.cardFoto);
+      if (sObj?.foto) img.src = sObj.foto;
+    });
     mc.querySelectorAll("[data-qr]").forEach(el => renderQRCodeInto(el, el.dataset.qr, cardType === "id" ? 52 : 60));
   }
 
@@ -5747,7 +5930,7 @@
               <div class="text-base font-bold text-gold-400">MADRASAH DINIYAH TAKMILIYAH • TPQ • PONDOK PESANTREN</div>
             </div>
             <div class="my-8 bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-gold-400/50">
-              <img src="${l.logoDataUri || LOGO_URI}" alt="Logo" class="w-40 h-40 object-contain" />
+              <img src="${getSafeLogoUrl()}" alt="Logo" class="w-40 h-40 object-contain" />
             </div>
             <div class="w-full max-w-sm bg-white/10 border border-gold-400/60 rounded-xl p-5 space-y-2">
               <div class="text-[11px] uppercase tracking-widest text-gold-300">Nama Santri</div>
@@ -6258,7 +6441,7 @@
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 max-w-3xl space-y-5 text-xs">
         <div class="flex flex-col sm:flex-row items-center gap-5">
           <div class="w-24 h-24 rounded-2xl border-2 border-gold-300 bg-white p-2 flex items-center justify-center shrink-0">
-            <img id="kop-logo-preview" src="${l.logoDataUri || LOGO_URI}" class="w-full h-full object-contain" />
+            <img id="kop-logo-preview" src="${getSafeLogoUrl()}" class="w-full h-full object-contain" />
           </div>
           <div class="space-y-2">
             <div class="font-bold text-sm text-navy-900">Logo Lembaga</div>
@@ -6684,6 +6867,24 @@
     });
     document.getElementById("btn-quick-backup").addEventListener("click", downloadBackupJSON);
 
+    try {
+      const savedUid = localStorage.getItem("abdussalam_session_uid");
+      const savedUser = savedUid ? state.db.users.find(x => x.id === savedUid && x.active) : null;
+      if (savedUser) {
+        state.user = savedUser;
+        if (savedUser.role === "Wali Kelas" && savedUser.kelasWaliId) {
+          state.filters.kelasId = savedUser.kelasWaliId;
+        }
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("app-shell").classList.remove("hidden");
+        renderGlobalSelectors();
+        renderSidebar();
+        const lastPage = localStorage.getItem("abdussalam_session_page") || "dashboard";
+        const lastSub = localStorage.getItem("abdussalam_session_sub") || "";
+        const allowed = NAV_MENU.find(m => m.id === lastPage && m.roles.includes(savedUser.role));
+        navigate(allowed ? lastPage : "dashboard", allowed ? lastSub : "");
+      }
+    } catch {}
     initAutoSync();
     if (window.lucide) lucide.createIcons();
   }
